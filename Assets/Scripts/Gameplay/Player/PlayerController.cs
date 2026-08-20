@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class PlayerController : MonoBehaviour
 {
@@ -13,32 +11,42 @@ public class PlayerController : MonoBehaviour
     public Vector2 groundCheckSize = new(0.5f, 0.1f);
     public LayerMask groundMask;
 
+    [Header("Respawn Settings")]
+    public Transform respawnPoint;
+    public float deadY = -6.5f;
+
     private float _moveInput;
     private float _jumpMulti = 0.4f;
     private bool _jumpPressed;
     private bool _jumpReleased;
 
+    private float _respawnLockTime = 3f;
+    private float _blinkTnterval = 0.2f;
+    private bool _isRespawning;
+    private float _respawnLockTimer;
+    private bool _isBlinking;
+    private float _blinkTimer;
+
     private bool _isFacingRight = true;
 
-    private Rigidbody2D _body;
 
+    private Rigidbody2D _body;
     private Transform _visualRoot;
+    private SpriteRenderer[] _spriteRenderers;
 
     private void Awake()
     {
         _body = GetComponent<Rigidbody2D>();
 
         _visualRoot = transform.Find("VisualRoot");
-    }
-
-    void Start()
-    {
-
+        _spriteRenderers = GetComponentsInChildren<SpriteRenderer>();
     }
 
     // Update is called once per frame
     void Update()
     {
+        if (_isRespawning)  return;
+
         _moveInput = Input.GetAxis("Horizontal");
 
         UpdateFacing();
@@ -52,7 +60,24 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        bool isGrounded = Physics2D.OverlapBox(groundCheck.position, groundCheckSize, 0f,groundMask);
+        if (_isRespawning)
+        {
+            Respawn();
+            return;
+        }
+
+        if (transform.position.y < deadY)
+        {
+            Dead();
+            return;
+        }
+
+        Movement();
+    }
+
+    private void Movement()
+    {
+        bool isGrounded = Physics2D.OverlapBox(groundCheck.position, groundCheckSize, 0f, groundMask);
 
         Vector2 velocity = _body.velocity;
 
@@ -69,7 +94,7 @@ public class PlayerController : MonoBehaviour
             velocity.y *= _jumpMulti;
 
         _body.velocity = velocity;
-        
+
         _jumpPressed = false;
         _jumpReleased = false;
     }
@@ -85,6 +110,52 @@ public class PlayerController : MonoBehaviour
             Vector3 scale = _visualRoot.transform.localScale;
             scale.x *= -1;
             _visualRoot.transform.localScale = scale;
+        }
+    }
+
+    private void Dead()
+    {
+        _isRespawning = true;
+        _respawnLockTimer = _respawnLockTime;
+        _blinkTimer = _blinkTnterval;
+
+        _moveInput = 0f;
+        _jumpPressed = false;
+        _jumpReleased = false;
+        _body.velocity = Vector2.zero;
+        if (!_isFacingRight)
+        {
+            _isFacingRight = true;
+            Vector3 scale = _visualRoot.transform.localScale;
+            scale.x *= -1;
+            _visualRoot.transform.localScale = scale;
+        }
+        _body.position = respawnPoint.position;
+    }
+
+    private void Respawn()
+    {
+        _respawnLockTimer -= Time.fixedDeltaTime;
+        _blinkTimer -= Time.fixedDeltaTime;
+
+        if (_respawnLockTimer <= 0f)
+        {
+            _isRespawning = false;
+            foreach (var renderer in _spriteRenderers)
+            {
+                renderer.enabled = true;
+            }
+            return;
+        }
+
+        if (_blinkTimer <= 0f)
+        {
+            _blinkTimer = _blinkTnterval;
+            foreach (var renderer in _spriteRenderers)
+            {
+                renderer.enabled = _isBlinking;
+            }
+            _isBlinking = !_isBlinking;
         }
     }
 }
