@@ -563,6 +563,7 @@ GameObject:
   - component: {fileID: 7199381803239862294}
   - component: {fileID: 8761545794450965770}
   - component: {fileID: 1183752000021450615}
+  - component: {fileID: 5807230756152078737}
   - component: {fileID: 6062076493690463464}
   m_Layer: 6
   m_Name: Player2
@@ -650,6 +651,21 @@ Rigidbody2D:
   m_SleepingMode: 0
   m_CollisionDetection: 1
   m_Constraints: 4
+--- !u!114 &5807230756152078737
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3220000655070111629}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee3ab687af99f7f4193444c5c3867c17, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  leftKey: 273
+  rightKey: 275
+  jumpKey: 276
 --- !u!114 &6062076493690463464
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -662,6 +678,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 67eb09dabbd62b64fa998efdcf9a7a03, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  playerSlot: 2
   moveSpeed: 5
   jumpSpeed: 7
   groundCheck: {fileID: 3581665126738647173}
@@ -669,6 +686,8 @@ MonoBehaviour:
   groundMask:
     serializedVersion: 2
     m_Bits: 128
+  respawnPoint: {fileID: 0}
+  deadY: -6.5
 --- !u!1 &4029650435741683617
 GameObject:
   m_ObjectHideFlags: 0

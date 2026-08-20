@@ -5,7 +5,7 @@ using UnityEngine;
 
 public class Target : MonoBehaviour
 {
-    public event Action<int> OnCaptured;
+    public event Action<PlayerSlot> OnCaptured;
 
     private Transform _visualRoot;
     private Vector3 _startPosition;
@@ -34,6 +34,6 @@ public class Target : MonoBehaviour
         _isCaptured = true;
 
         PlayerController player = collision.GetComponent<PlayerController>();
-        OnCaptured?.Invoke(player.playerID);
+        OnCaptured?.Invoke(player.playerSlot);
     }
 }

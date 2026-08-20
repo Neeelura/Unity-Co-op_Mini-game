@@ -2,6 +2,9 @@
 
 public class PlayerController : MonoBehaviour
 {
+    [Header("Player Slot")]
+    public PlayerSlot playerSlot = PlayerSlot.None;
+
     [Header("Movement Settings")]
     public float moveSpeed = 5f;
     public float jumpSpeed = 8f;
@@ -15,13 +18,7 @@ public class PlayerController : MonoBehaviour
     public Transform respawnPoint;
     public float deadY = -6.5f;
 
-    [Header("Player ID")]
-    public int playerID = 1;
-
-    private float _moveInput;
     private float _jumpMulti = 0.4f;
-    private bool _jumpPressed;
-    private bool _jumpReleased;
 
     private float _respawnLockTime = 3f;
     private float _blinkTnterval = 0.2f;
@@ -34,31 +31,18 @@ public class PlayerController : MonoBehaviour
 
 
     private Rigidbody2D _body;
+    private PlayerInputReader _reader;
     private Transform _visualRoot;
     private SpriteRenderer[] _spriteRenderers;
 
     private void Awake()
     {
         _body = GetComponent<Rigidbody2D>();
+        _reader = GetComponent<PlayerInputReader>();
 
         _visualRoot = transform.Find("VisualRoot");
+
         _spriteRenderers = GetComponentsInChildren<SpriteRenderer>();
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        if (_isRespawning)  return;
-
-        _moveInput = Input.GetAxis("Horizontal");
-
-        UpdateFacing();
-
-        // 按 W 跳跃
-        if (Input.GetKeyDown(KeyCode.W))
-            _jumpPressed = true;
-        if (Input.GetKeyUp(KeyCode.W))
-            _jumpReleased = true;
     }
 
     private void FixedUpdate()
@@ -85,28 +69,27 @@ public class PlayerController : MonoBehaviour
         Vector2 velocity = _body.velocity;
 
         if (isGrounded)
-            velocity.x = _moveInput * moveSpeed;
+            velocity.x = _reader.MoveAxis * moveSpeed;
         else
-            velocity.x = _moveInput * moveSpeed * 0.75f;
+            velocity.x = _reader.MoveAxis * moveSpeed * 0.75f;
 
         // 按下时给予完整起跳速度
-        if (_jumpPressed && isGrounded)
+        if (_reader.JumpPressed && isGrounded)
             velocity.y = jumpSpeed;
         // 上升阶段提前松开，立即削减上升速度
-        if (_jumpReleased && velocity.y > 0f)
+        if (_reader.JumpReleased && velocity.y > 0f)
             velocity.y *= _jumpMulti;
 
         _body.velocity = velocity;
 
-        _jumpPressed = false;
-        _jumpReleased = false;
+        UpdateFacing();
     }
 
     private void UpdateFacing()
     {
-        if (_moveInput == 0f)   return;
+        if (_reader.MoveAxis == 0f)   return;
 
-        bool _nowInputDir = _moveInput > 0 ? true : false;
+        bool _nowInputDir = _reader.MoveAxis > 0 ? true : false;
         if (_nowInputDir != _isFacingRight)
         {
             _isFacingRight = _nowInputDir;
@@ -122,10 +105,9 @@ public class PlayerController : MonoBehaviour
         _respawnLockTimer = _respawnLockTime;
         _blinkTimer = _blinkTnterval;
 
-        _moveInput = 0f;
-        _jumpPressed = false;
-        _jumpReleased = false;
+        CanMove(false);
         _body.velocity = Vector2.zero;
+        
         if (!_isFacingRight)
         {
             _isFacingRight = true;
@@ -148,6 +130,7 @@ public class PlayerController : MonoBehaviour
             {
                 renderer.enabled = true;
             }
+            CanMove(true);
             return;
         }
 
@@ -160,5 +143,10 @@ public class PlayerController : MonoBehaviour
             }
             _isBlinking = !_isBlinking;
         }
+    }
+
+    public void CanMove(bool canMove)
+    {
+        _reader.SetInputEnabled(canMove);
     }
 }

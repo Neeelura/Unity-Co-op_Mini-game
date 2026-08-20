@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using UnityEngine;
 
 public class TargetSpawner : MonoBehaviour
@@ -10,12 +11,9 @@ public class TargetSpawner : MonoBehaviour
     private Target _currentTarget;
     private int _preSpawnIndex = -1;
 
-    void Start()
-    {
-        SpawnTarget();
-    }
+    public event Action<PlayerSlot> OnCaptured;
 
-    private void SpawnTarget()
+    public void SpawnTarget()
     {
         int pointIndex = SelectSpawnIndex();
         Transform spawnPoint = spawnPoints[pointIndex];
@@ -30,17 +28,19 @@ public class TargetSpawner : MonoBehaviour
         int pointIndex;
         do
         {
-            pointIndex = Random.Range(0, spawnPoints.Length);
+            pointIndex = UnityEngine.Random.Range(0, spawnPoints.Length);
         }
         while (pointIndex == _preSpawnIndex);
 
         return pointIndex;
     }
 
-    private void HandleTargetCaptured(int playerID)
+    private void HandleTargetCaptured(PlayerSlot playerSlot)
     {
         _currentTarget.OnCaptured -= HandleTargetCaptured;
-        
+
+        OnCaptured?.Invoke(playerSlot);
+
         Target target = _currentTarget;
         _currentTarget = null;
         Destroy(target.gameObject);
