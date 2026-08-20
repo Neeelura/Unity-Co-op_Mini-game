@@ -255,7 +255,7 @@ GameObject:
   m_Component:
   - component: {fileID: 609442846}
   m_Layer: 0
-  m_Name: Anchor04
+  m_Name: Points4
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -270,7 +270,7 @@ Transform:
   m_GameObject: {fileID: 609442845}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.2, y: -3.21, z: 0}
+  m_LocalPosition: {x: 0.412, y: -2.94, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -286,7 +286,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1018946271}
   m_Layer: 0
-  m_Name: Anchor08
+  m_Name: Points8
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -301,7 +301,7 @@ Transform:
   m_GameObject: {fileID: 1018946270}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 4.48, y: -2.62, z: 0}
+  m_LocalPosition: {x: 4.718, y: -2.36, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -317,7 +317,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1047010296}
   m_Layer: 0
-  m_Name: Anchor07
+  m_Name: Points7
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -332,7 +332,7 @@ Transform:
   m_GameObject: {fileID: 1047010295}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -6.04, y: -1.09, z: 0}
+  m_LocalPosition: {x: -5.78, y: -0.93, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -348,7 +348,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1100761863}
   m_Layer: 0
-  m_Name: TargetAnchors
+  m_Name: TargetPoints
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -516,7 +516,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1149014484}
   m_Layer: 0
-  m_Name: Anchor01
+  m_Name: Points1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -531,7 +531,7 @@ Transform:
   m_GameObject: {fileID: 1149014483}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.8, y: 3.73, z: 0}
+  m_LocalPosition: {x: 0.8, y: 3.81, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -547,7 +547,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1201535779}
   m_Layer: 0
-  m_Name: Anchor05
+  m_Name: Points5
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -562,12 +562,66 @@ Transform:
   m_GameObject: {fileID: 1201535778}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -5.5, y: -4.96, z: 0}
+  m_LocalPosition: {x: -5.5, y: -4.7, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1100761863}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1416036875
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1416036876}
+  - component: {fileID: 1416036877}
+  m_Layer: 0
+  m_Name: TargetSpawner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1416036876
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1416036875}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -5.0123324, y: -0.37650076, z: 0.021974966}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1416036877
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1416036875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 878ee4f8b6824b045ae30690ba6517ac, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  targetPrefab: {fileID: 1796645955921327286, guid: 89a3430767b3b364aaea743ba6ad11bf, type: 3}
+  spawnPoints:
+  - {fileID: 1149014484}
+  - {fileID: 1812997017}
+  - {fileID: 1520065732}
+  - {fileID: 609442846}
+  - {fileID: 1201535779}
+  - {fileID: 1685739729}
+  - {fileID: 1047010296}
+  - {fileID: 1018946271}
 --- !u!1 &1520065731
 GameObject:
   m_ObjectHideFlags: 0
@@ -578,7 +632,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1520065732}
   m_Layer: 0
-  m_Name: Anchor03
+  m_Name: Points3
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -593,7 +647,7 @@ Transform:
   m_GameObject: {fileID: 1520065731}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -3.29, y: 1.55, z: 0}
+  m_LocalPosition: {x: -3.29, y: 1.82, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -609,7 +663,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1685739729}
   m_Layer: 0
-  m_Name: Anchor06
+  m_Name: Points6
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -624,7 +678,7 @@ Transform:
   m_GameObject: {fileID: 1685739728}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 5.55, y: -4.98, z: 0}
+  m_LocalPosition: {x: 5.55, y: -4.67, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -640,7 +694,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1812997017}
   m_Layer: 0
-  m_Name: Anchor02
+  m_Name: Points2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -655,7 +709,7 @@ Transform:
   m_GameObject: {fileID: 1812997016}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 4.9, y: 1.04, z: 0}
+  m_LocalPosition: {x: 4.9, y: 1.23, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1821,3 +1875,4 @@ SceneRoots:
   - {fileID: 2062651126}
   - {fileID: 1100761863}
   - {fileID: 1861048994417506762}
+  - {fileID: 1416036876}

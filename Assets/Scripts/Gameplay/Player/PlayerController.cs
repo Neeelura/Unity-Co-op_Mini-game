@@ -15,6 +15,9 @@ public class PlayerController : MonoBehaviour
     public Transform respawnPoint;
     public float deadY = -6.5f;
 
+    [Header("Player ID")]
+    public int playerID = 1;
+
     private float _moveInput;
     private float _jumpMulti = 0.4f;
     private bool _jumpPressed;
