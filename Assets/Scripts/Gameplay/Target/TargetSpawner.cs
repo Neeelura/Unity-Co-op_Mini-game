@@ -79,7 +79,7 @@ public class TargetSpawner : MonoBehaviour
 
         if (_spawnCoroutine != null)
         {
-            StopCoroutine(SpawnAfterDelay());
+            StopCoroutine(_spawnCoroutine);
             _spawnCoroutine = null;
         }
 

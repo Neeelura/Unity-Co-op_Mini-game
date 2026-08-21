@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class Target : MonoBehaviour
@@ -30,10 +28,10 @@ public class Target : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (_isCaptured) return;
+        if (_isCaptured || !collision.TryGetComponent(out PlayerController player) || player.IsRespawning) 
+            return;
         _isCaptured = true;
 
-        PlayerController player = collision.GetComponent<PlayerController>();
         OnCaptured?.Invoke(player.playerSlot);
     }
 }

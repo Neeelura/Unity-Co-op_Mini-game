@@ -10,6 +10,8 @@ public class TopHUDPanel : MonoBehaviour
     public ResultPanel resultPanel;
     public MatchController matchController;
 
+    private bool _resultShown = false;
+
     // Update is called once per frame
     void Update()
     {
@@ -22,16 +24,22 @@ public class TopHUDPanel : MonoBehaviour
 
         if (isFinished)
         {
-            string score = matchController.Player1Score > matchController.Player2Score ? 
-                matchController.Player1Score.ToString() : matchController.Player2Score.ToString();
-            resultPanel.Show(matchController.Winner, score);
+            if (!_resultShown)
+            {
+                string score = matchController.Player1Score > matchController.Player2Score ?
+                                matchController.Player1Score.ToString() : matchController.Player2Score.ToString();
+                resultPanel.Show(matchController.Winner, score);
+                _resultShown = true;
+            }
             return;
         }
 
+        _resultShown = false;
+
         txtP1Score.text = "Player1 : " + matchController.Player1Score.ToString();
         txtP2Score.text = "Player2 : " + matchController.Player2Score.ToString();
-        
+
         txtTimer.text = phase == MatchPhase.SuddenDeath ?
-            "Sudden Death!" : Mathf.CeilToInt(matchController.CountdownTimer).ToString();        
+            "Sudden Death!" : Mathf.CeilToInt(matchController.CountdownTimer).ToString();
     }
 }

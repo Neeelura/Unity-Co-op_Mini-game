@@ -1,14 +1,12 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using System.Reflection;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class MatchController : MonoBehaviour
 {
     [Header("Match Settings")]
-    public PlayerController player1;
-    public PlayerController player2;
     public TargetSpawner targetSpawner;
+
+    private PlayerController _player1;
+    private PlayerController _player2;
 
     private MatchPhase _phase;
 
@@ -31,11 +29,6 @@ public class MatchController : MonoBehaviour
     private void OnEnable()
     {
         targetSpawner.OnCaptured += HandleTargetCaptured;
-    }
-
-    void Start()
-    {
-        EnterMatch();
     }
 
     void Update()
@@ -64,6 +57,9 @@ public class MatchController : MonoBehaviour
 
     public void EnterMatch()
     {
+        if (_player1 == null || _player2 == null)
+            return;
+
         _phase = MatchPhase.Countdown;
 
         _player1Score = 0;
@@ -73,10 +69,10 @@ public class MatchController : MonoBehaviour
 
         _countdownTimer = _waitTime;
 
-        player1.SetMatchMoveEnable(false);
-        player2.SetMatchMoveEnable(false);
-        player1.ResetToSpawn();
-        player2.ResetToSpawn();
+        _player1.SetMatchMoveEnable(false);
+        _player2.SetMatchMoveEnable(false);
+        _player1.ResetToSpawn();
+        _player2.ResetToSpawn();
 
         targetSpawner.ResetSpawner();
     }
@@ -87,14 +83,16 @@ public class MatchController : MonoBehaviour
 
         _countdownTimer = _matchDuration;
 
-        player1.SetMatchMoveEnable(true);
-        player2.SetMatchMoveEnable(true);
+        _player1.SetMatchMoveEnable(true);
+        _player2.SetMatchMoveEnable(true);
 
         targetSpawner.StartSpawning();
     }
 
     private void HandleTargetCaptured(PlayerSlot playerSlot)
     {
+        if (_phase != MatchPhase.Playing && _phase != MatchPhase.SuddenDeath) return;
+
         if (playerSlot == PlayerSlot.Player1)
             _player1Score++;
         else if (playerSlot == PlayerSlot.Player2)
@@ -127,8 +125,46 @@ public class MatchController : MonoBehaviour
         _countdownTimer = 0;
         _winner = winner;
 
-        player1.SetMatchMoveEnable(false);
-        player2.SetMatchMoveEnable(false);
+        _player1.SetMatchMoveEnable(false);
+        _player2.SetMatchMoveEnable(false);
         targetSpawner.StopSpawning();
+    }
+
+    public void RegisterPlayer(PlayerController player)
+    {
+        player.SetMatchMoveEnable(false);
+
+        if (player.playerSlot == PlayerSlot.Player1)
+            _player1 = player;
+        else if (player.playerSlot == PlayerSlot.Player2)
+            _player2 = player;
+
+        if (_player1 != null && _player2 != null && _phase == MatchPhase.Waiting)
+            EnterMatch();
+    }
+
+    public void UnregisterPlayer(PlayerSlot slot)
+    {
+        if (slot == PlayerSlot.Player1)
+            _player1 = null;
+        else if (slot == PlayerSlot.Player2)
+            _player2 = null;
+
+        EnterWaiting();
+    }
+
+    private void EnterWaiting()
+    {
+        _phase = MatchPhase.Waiting;
+        _countdownTimer = 0f;
+        _winner = PlayerSlot.None;
+
+        targetSpawner.StopSpawning();
+
+        if (_player1 != null)
+            _player1.SetMatchMoveEnable(false);
+
+        if (_player2 != null)
+            _player2.SetMatchMoveEnable(false);
     }
 }

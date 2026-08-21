@@ -621,6 +621,8 @@ GameObject:
   - component: {fileID: 441909303096132100}
   - component: {fileID: 4552072150548587974}
   - component: {fileID: 7844100331044570214}
+  - component: {fileID: 2184151165556896280}
+  - component: {fileID: 7903114079532135169}
   m_Layer: 6
   m_Name: Player1
   m_TagString: Untagged
@@ -744,6 +746,39 @@ MonoBehaviour:
     m_Bits: 128
   respawnPoint: {fileID: 0}
   deadY: -6.5
+--- !u!114 &2184151165556896280
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5302651497466172291}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  GlobalObjectIdHash: 0
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+--- !u!114 &7903114079532135169
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5302651497466172291}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4fe9eee95bd4a2043ae0a55383a291b5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &5351795699273720584
 GameObject:
   m_ObjectHideFlags: 0

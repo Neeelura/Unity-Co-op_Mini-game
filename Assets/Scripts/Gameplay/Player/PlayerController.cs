@@ -153,6 +153,13 @@ public class PlayerController : MonoBehaviour
         RefreshMoveState();
     }
 
+    public void Configure(PlayerSlot slot, Transform spawnPoint)
+    {
+        playerSlot = slot;
+        respawnPoint = spawnPoint;
+        ResetToSpawn();
+    }
+
     private void RefreshMoveState()
     {
         bool canMove = _matchCanMove && !_isRespawning;
