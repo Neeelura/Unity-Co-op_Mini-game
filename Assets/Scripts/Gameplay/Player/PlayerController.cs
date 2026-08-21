@@ -20,15 +20,18 @@ public class PlayerController : MonoBehaviour
 
     private float _jumpMulti = 0.4f;
 
-    private float _respawnLockTime = 3f;
-    private float _blinkTnterval = 0.2f;
+    private bool _matchCanMove;
+
     private bool _isRespawning;
+    private float _respawnLockTime = 3f;
     private float _respawnLockTimer;
+    private float _blinkInterval = 0.2f;
     private bool _isBlinking;
     private float _blinkTimer;
 
     private bool _isFacingRight = true;
 
+    public bool IsRespawning => _isRespawning;
 
     private Rigidbody2D _body;
     private PlayerInputReader _reader;
@@ -103,10 +106,9 @@ public class PlayerController : MonoBehaviour
     {
         _isRespawning = true;
         _respawnLockTimer = _respawnLockTime;
-        _blinkTimer = _blinkTnterval;
+        _blinkTimer = _blinkInterval;
 
-        CanMove(false);
-        _body.velocity = Vector2.zero;
+        RefreshMoveState();
         
         if (!_isFacingRight)
         {
@@ -130,13 +132,13 @@ public class PlayerController : MonoBehaviour
             {
                 renderer.enabled = true;
             }
-            CanMove(true);
+            RefreshMoveState();
             return;
         }
 
         if (_blinkTimer <= 0f)
         {
-            _blinkTimer = _blinkTnterval;
+            _blinkTimer = _blinkInterval;
             foreach (var renderer in _spriteRenderers)
             {
                 renderer.enabled = _isBlinking;
@@ -145,8 +147,36 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    public void CanMove(bool canMove)
+    public void SetMatchMoveEnable(bool canMove)
     {
+        _matchCanMove = canMove;
+        RefreshMoveState();
+    }
+
+    private void RefreshMoveState()
+    {
+        bool canMove = _matchCanMove && !_isRespawning;
+
         _reader.SetInputEnabled(canMove);
+        if (!canMove)
+            _body.velocity = Vector2.zero;
+    }
+
+    public void ResetToSpawn()
+    {
+        _isRespawning = false;
+        _isBlinking = false;
+        _respawnLockTimer = 0f;
+        _blinkTimer = 0f;
+
+        _body.velocity = Vector2.zero;
+        _body.position = respawnPoint.position;
+
+        foreach (SpriteRenderer renderer in _spriteRenderers)
+        {
+            renderer.enabled = true;
+        }
+
+        RefreshMoveState();
     }
 }

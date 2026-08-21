@@ -4,6 +4,7 @@
 public enum MatchPhase
 {
     Waiting,
+    Countdown,
     Playing,
     SuddenDeath,
     Finished

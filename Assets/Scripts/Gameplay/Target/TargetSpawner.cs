@@ -11,9 +11,19 @@ public class TargetSpawner : MonoBehaviour
     private Target _currentTarget;
     private int _preSpawnIndex = -1;
 
+    private Coroutine _spawnCoroutine;
+    private bool _isSpawning;
+
     public event Action<PlayerSlot> OnCaptured;
 
-    public void SpawnTarget()
+    public void StartSpawning()
+    {
+        StopSpawning();
+        _isSpawning = true;
+        SpawnTarget();
+    }
+
+    private void SpawnTarget()
     {
         int pointIndex = SelectSpawnIndex();
         Transform spawnPoint = spawnPoints[pointIndex];
@@ -39,19 +49,45 @@ public class TargetSpawner : MonoBehaviour
     {
         _currentTarget.OnCaptured -= HandleTargetCaptured;
 
+        Destroy(_currentTarget.gameObject);
+        _currentTarget = null;
+
         OnCaptured?.Invoke(playerSlot);
 
-        Target target = _currentTarget;
-        _currentTarget = null;
-        Destroy(target.gameObject);
-
-        StartCoroutine(SpawnAfterDelay());
+        if (_isSpawning)
+            _spawnCoroutine = StartCoroutine(SpawnAfterDelay());
     }
 
     private IEnumerator SpawnAfterDelay()
     {
         yield return new WaitForSeconds(_spawnDelay);
 
-        SpawnTarget();
+        _spawnCoroutine = null;
+        if (_isSpawning)
+            SpawnTarget();
+    }
+
+    public void ResetSpawner()
+    {
+        StopSpawning();
+        _preSpawnIndex = -1;
+    }
+
+    public void StopSpawning()
+    {
+        _isSpawning = false;
+
+        if (_spawnCoroutine != null)
+        {
+            StopCoroutine(SpawnAfterDelay());
+            _spawnCoroutine = null;
+        }
+
+        if (_currentTarget != null)
+        {
+            _currentTarget.OnCaptured -= HandleTargetCaptured;
+            Destroy(_currentTarget.gameObject);
+            _currentTarget = null;
+        }
     }
 }
