@@ -1,6 +1,9 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// 根据比赛状态刷新顶部计分、计时文本，并在结束时打开结算面板
+/// </summary>
 public class TopHUDPanel : MonoBehaviour
 {
     public Text txtP1Score;
@@ -12,7 +15,7 @@ public class TopHUDPanel : MonoBehaviour
 
     private bool _resultShown = false;
 
-    // Update is called once per frame
+    // HUD 只读取比赛状态，不负责修改比赛规则
     void Update()
     {
         MatchPhase phase = matchController.Phase;

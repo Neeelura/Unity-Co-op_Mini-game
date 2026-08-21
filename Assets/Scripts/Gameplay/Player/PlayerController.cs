@@ -1,10 +1,10 @@
 ﻿using UnityEngine;
 
+/// <summary>
+/// 使用外部输入驱动服务器权威运动，并处理朝向、死亡重生和移动锁定
+/// </summary>
 public class PlayerController : MonoBehaviour
 {
-    [Header("Player Slot")]
-    public PlayerSlot playerSlot = PlayerSlot.None;
-
     [Header("Movement Settings")]
     public float moveSpeed = 5f;
     public float jumpSpeed = 8f;
@@ -15,12 +15,14 @@ public class PlayerController : MonoBehaviour
     public LayerMask groundMask;
 
     [Header("Respawn Settings")]
-    public Transform respawnPoint;
     public float deadY = -6.5f;
 
+    private Transform _respawnPoint;
+    
     private float _jumpMulti = 0.4f;
 
     private bool _matchCanMove;
+    private bool _isFacingRight = true;
 
     private bool _isRespawning;
     private float _respawnLockTime = 3f;
@@ -29,20 +31,19 @@ public class PlayerController : MonoBehaviour
     private bool _isBlinking;
     private float _blinkTimer;
 
-    private bool _isFacingRight = true;
+    private PlayerSlot _playerSlot;
+    private PlayerInputState _input;
 
     public bool IsRespawning => _isRespawning;
+    public PlayerSlot Slot => _playerSlot;
 
     private Rigidbody2D _body;
-    private PlayerInputReader _reader;
     private Transform _visualRoot;
     private SpriteRenderer[] _spriteRenderers;
 
     private void Awake()
     {
         _body = GetComponent<Rigidbody2D>();
-        _reader = GetComponent<PlayerInputReader>();
-
         _visualRoot = transform.Find("VisualRoot");
 
         _spriteRenderers = GetComponentsInChildren<SpriteRenderer>();
@@ -67,32 +68,46 @@ public class PlayerController : MonoBehaviour
 
     private void Movement()
     {
+        PlayerInputState input = ConsumeInput();
+
+        if (!_matchCanMove)
+            return;
+
         bool isGrounded = Physics2D.OverlapBox(groundCheck.position, groundCheckSize, 0f, groundMask);
 
         Vector2 velocity = _body.velocity;
 
         if (isGrounded)
-            velocity.x = _reader.MoveAxis * moveSpeed;
+            velocity.x = input.MoveAxis * moveSpeed;
         else
-            velocity.x = _reader.MoveAxis * moveSpeed * 0.75f;
+            velocity.x = input.MoveAxis * moveSpeed * 0.75f;
 
         // 按下时给予完整起跳速度
-        if (_reader.JumpPressed && isGrounded)
+        if (input.JumpPressed && isGrounded)
             velocity.y = jumpSpeed;
         // 上升阶段提前松开，立即削减上升速度
-        if (_reader.JumpReleased && velocity.y > 0f)
+        if (input.JumpReleased && velocity.y > 0f)
             velocity.y *= _jumpMulti;
 
         _body.velocity = velocity;
 
-        UpdateFacing();
+        UpdateFacing(input.MoveAxis);
     }
 
-    private void UpdateFacing()
+    
+    private PlayerInputState ConsumeInput()
     {
-        if (_reader.MoveAxis == 0f)   return;
+        PlayerInputState result = _input;
+        _input.JumpPressed = false;
+        _input.JumpReleased = false;
+        return result;
+    }
 
-        bool _nowInputDir = _reader.MoveAxis > 0 ? true : false;
+    private void UpdateFacing(float moveAxis)
+    {
+        if (moveAxis == 0f)   return;
+
+        bool _nowInputDir = moveAxis > 0;
         if (_nowInputDir != _isFacingRight)
         {
             _isFacingRight = _nowInputDir;
@@ -104,6 +119,7 @@ public class PlayerController : MonoBehaviour
 
     private void Dead()
     {
+        // 掉出场景后立即回到出生点，并在锁定期间通过闪烁表示不可移动
         _isRespawning = true;
         _respawnLockTimer = _respawnLockTime;
         _blinkTimer = _blinkInterval;
@@ -117,7 +133,7 @@ public class PlayerController : MonoBehaviour
             scale.x *= -1;
             _visualRoot.transform.localScale = scale;
         }
-        _body.position = respawnPoint.position;
+        _body.position = _respawnPoint.position;
     }
 
     private void Respawn()
@@ -153,10 +169,26 @@ public class PlayerController : MonoBehaviour
         RefreshMoveState();
     }
 
+    /// <summary>
+    /// 接收服务器从网络层得到的最新输入意图
+    /// </summary>
+    public void SetInput(PlayerInputState input)
+    {
+        _input.MoveAxis = input.MoveAxis;
+
+        // 锁定期间仍记录方向键，但不保留可能导致解锁后自动跳跃的瞬时输入
+        if (!_matchCanMove || _isRespawning)
+            return;
+
+        _input.JumpPressed |= input.JumpPressed;
+        _input.JumpReleased |= input.JumpReleased;
+    }
+
     public void Configure(PlayerSlot slot, Transform spawnPoint)
     {
-        playerSlot = slot;
-        respawnPoint = spawnPoint;
+        // 网络玩家生成后，由服务器注入槽位和场景中的出生点
+        _playerSlot = slot;
+        _respawnPoint = spawnPoint;
         ResetToSpawn();
     }
 
@@ -164,9 +196,12 @@ public class PlayerController : MonoBehaviour
     {
         bool canMove = _matchCanMove && !_isRespawning;
 
-        _reader.SetInputEnabled(canMove);
         if (!canMove)
+        {
+            _input.JumpPressed = false;
+            _input.JumpReleased = false;
             _body.velocity = Vector2.zero;
+        }
     }
 
     public void ResetToSpawn()
@@ -177,7 +212,7 @@ public class PlayerController : MonoBehaviour
         _blinkTimer = 0f;
 
         _body.velocity = Vector2.zero;
-        _body.position = respawnPoint.position;
+        _body.position = _respawnPoint.position;
 
         foreach (SpriteRenderer renderer in _spriteRenderers)
         {

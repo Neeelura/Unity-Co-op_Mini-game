@@ -2,6 +2,9 @@
 using System.Collections;
 using UnityEngine;
 
+/// <summary>
+/// 管理目标的生成、销毁和延迟重生，并向比赛模块转发捕获结果
+/// </summary>
 public class TargetSpawner : MonoBehaviour
 {
     public Target targetPrefab;
@@ -35,6 +38,7 @@ public class TargetSpawner : MonoBehaviour
 
     private int SelectSpawnIndex()
     {
+        // 避免目标连续出现在同一个出生点
         int pointIndex;
         do
         {

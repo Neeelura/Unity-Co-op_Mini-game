@@ -1,5 +1,8 @@
 ﻿using UnityEngine;
 
+/// <summary>
+/// 管理比赛阶段、倒计时、计分以及运行时玩家注册
+/// </summary>
 public class MatchController : MonoBehaviour
 {
     [Header("Match Settings")]
@@ -57,6 +60,7 @@ public class MatchController : MonoBehaviour
 
     public void EnterMatch()
     {
+        // 两名玩家都由服务器创建并注册后，比赛才可以进入倒计时
         if (_player1 == null || _player2 == null)
             return;
 
@@ -113,6 +117,7 @@ public class MatchController : MonoBehaviour
             EndMatch(PlayerSlot.Player2);
         else
         {
+            // 常规时间平分时保留当前分数，并进入先追加 5 分获胜的突然死亡阶段
             _phase = MatchPhase.SuddenDeath;
             _countdownTimer = 0;
             _preSuddenDeathScore = _player1Score;
@@ -134,9 +139,9 @@ public class MatchController : MonoBehaviour
     {
         player.SetMatchMoveEnable(false);
 
-        if (player.playerSlot == PlayerSlot.Player1)
+        if (player.Slot == PlayerSlot.Player1)
             _player1 = player;
-        else if (player.playerSlot == PlayerSlot.Player2)
+        else if (player.Slot == PlayerSlot.Player2)
             _player2 = player;
 
         if (_player1 != null && _player2 != null && _phase == MatchPhase.Waiting)

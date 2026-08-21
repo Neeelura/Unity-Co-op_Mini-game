@@ -1,5 +1,8 @@
 ﻿using UnityEngine;
 
+/// <summary>
+/// 只负责采集本地键盘输入，不处理玩家运动
+/// </summary>
 public class PlayerInputReader : MonoBehaviour
 {
     [Header("Input Settings")]
@@ -7,61 +10,35 @@ public class PlayerInputReader : MonoBehaviour
     public KeyCode rightKey = KeyCode.D;
     public KeyCode jumpKey = KeyCode.W;
 
-    private float _moveAxis;
-    private bool _inputEnabled = true;
-    private bool _jumpPressed;
-    private bool _jumpReleased;
+    private PlayerInputState _input;
 
-    public float MoveAxis
+    private void Update()
     {
-        get { return _moveAxis; }
-        private set { _moveAxis = value; }
-    }
-    public bool JumpPressed
-    {
-        get
-        {
-            bool temp = _jumpPressed;
-            _jumpPressed = false;
-            return temp;
-        }
-        private set { _jumpPressed = value; }
-    }
-    public bool JumpReleased
-    {
-        get
-        {
-            bool temp = _jumpReleased;
-            _jumpReleased = false;
-            return temp;
-        }
-        private set { _jumpReleased = value; }
-    }
-
-    void Update()
-    {
-        if (!_inputEnabled) return;
-
-        _moveAxis = 0f;
+        _input.MoveAxis = 0f;
         if (Input.GetKey(leftKey))
-            _moveAxis -= 1f;
+            _input.MoveAxis -= 1f;
         if (Input.GetKey(rightKey))
-            _moveAxis += 1f;
+            _input.MoveAxis += 1f;
 
         if (Input.GetKeyDown(jumpKey))
-            _jumpPressed = true;
+            _input.JumpPressed = true;
         if (Input.GetKeyUp(jumpKey))
-            _jumpReleased = true;
+            _input.JumpReleased = true;
     }
 
-    public void SetInputEnabled(bool enabled)
+    /// <summary>
+    /// 返回当前输入，并消费只应处理一次的跳跃信号。
+    /// </summary>
+    public PlayerInputState ConsumeInput()
     {
-        _inputEnabled = enabled;
-        if (!_inputEnabled)
-        {
-            MoveAxis = 0f;
-            _jumpPressed = false;
-            _jumpReleased = false;
-        }
+        PlayerInputState result = _input;
+        _input.JumpPressed = false;
+        _input.JumpReleased = false;
+        return result;
+    }
+
+    public void ClearInput()
+    {
+        _input = default;
     }
 }

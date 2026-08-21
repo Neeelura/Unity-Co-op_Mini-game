@@ -1,6 +1,9 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// 显示比赛胜者和最终分数，并处理重新开始按钮
+/// </summary>
 public class ResultPanel : MonoBehaviour
 {
     public Text txtWinner;

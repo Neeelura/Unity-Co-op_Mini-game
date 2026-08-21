@@ -1,6 +1,9 @@
 ﻿using System;
 using UnityEngine;
 
+/// <summary>
+/// 检测玩家触碰目标并发出捕获事件，同时负责目标的浮动表现
+/// </summary>
 public class Target : MonoBehaviour
 {
     public event Action<PlayerSlot> OnCaptured;
@@ -28,10 +31,11 @@ public class Target : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
+        // 一个目标只接受第一次有效碰撞，防止同一目标重复计分
         if (_isCaptured || !collision.TryGetComponent(out PlayerController player) || player.IsRespawning) 
             return;
         _isCaptured = true;
 
-        OnCaptured?.Invoke(player.playerSlot);
+        OnCaptured?.Invoke(player.Slot);
     }
 }

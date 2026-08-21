@@ -2,6 +2,9 @@
 using Unity.Netcode;
 using UnityEngine;
 
+/// <summary>
+/// 管理房间连接、Player1/Player2 槽位分配以及网络玩家的注册和移除
+/// </summary>
 public class NetworkRoom : MonoBehaviour
 {
     public NetworkManager networkManager;
@@ -19,6 +22,7 @@ public class NetworkRoom : MonoBehaviour
 
     private void Awake()
     {
+        // 连接审批由服务器决定是否接纳客户端以及使用哪个玩家预制体
         networkManager.NetworkConfig.ConnectionApproval = true;
         networkManager.ConnectionApprovalCallback += ApproveConnection;
 
@@ -37,8 +41,7 @@ public class NetworkRoom : MonoBehaviour
     }
 
     private void ApproveConnection(
-        NetworkManager.ConnectionApprovalRequest request,
-        NetworkManager.ConnectionApprovalResponse response)
+        NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
     {
         PlayerSlot slot = GetFreeSlot();
         bool approved = slot != PlayerSlot.None;
@@ -47,6 +50,7 @@ public class NetworkRoom : MonoBehaviour
         {
             _slots.Add(request.ClientNetworkId, slot);
 
+            // NGO 会按审批结果直接在对应出生点创建玩家对象
             Transform spawnPoint = GetSpawnPoint(slot);
             response.PlayerPrefabHash = GetPlayerPrefab(slot).PrefabIdHash;
             response.Position = spawnPoint.position;
@@ -69,13 +73,14 @@ public class NetworkRoom : MonoBehaviour
         NetworkObject playerObject = networkManager.ConnectedClients[clientId].PlayerObject;
         NetworkPlayer networkPlayer = playerObject.GetComponent<NetworkPlayer>();
 
+        // 网络对象创建完成后，再交给比赛模块登记运行时玩家
         networkPlayer.ConfigureServer(slot, spawnPoint);
-        matchController.RegisterPlayer(networkPlayer.Controller);
+        matchController.RegisterPlayer(networkPlayer.Player);
     }
 
     private PlayerSlot GetFreeSlot()
     {
-        // 首个客户端成为 Player1，第二个成为 Player2。
+        // 首个客户端成为 Player1，第二个成为 Player2
         if (!_slots.ContainsValue(PlayerSlot.Player1))
             return PlayerSlot.Player1;
 
