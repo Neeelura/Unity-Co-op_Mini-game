@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
@@ -10,14 +10,14 @@ public class ResultPanel : MonoBehaviour
     public Text txtScore;
     public Button btnRestart;
 
-    public MatchController matchController;
+    public NetworkRoom networkRoom;
 
     private void Awake()
     {
         btnRestart.onClick.AddListener(() =>
         {
             gameObject.SetActive(false);
-            matchController.EnterMatch();
+            networkRoom.RequestRestart();
         });
     }
 

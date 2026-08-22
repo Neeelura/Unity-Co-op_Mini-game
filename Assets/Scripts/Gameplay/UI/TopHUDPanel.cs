@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
@@ -11,14 +11,14 @@ public class TopHUDPanel : MonoBehaviour
     public Text txtTimer;
 
     public ResultPanel resultPanel;
-    public MatchController matchController;
+    public NetworkRoom networkRoom;
 
     private bool _resultShown = false;
 
     // HUD 只读取比赛状态，不负责修改比赛规则
-    void Update()
+    private void Update()
     {
-        MatchPhase phase = matchController.Phase;
+        MatchPhase phase = networkRoom.MatchPhase;
         bool isFinished = phase == MatchPhase.Finished;
 
         txtP1Score.gameObject.SetActive(!isFinished);
@@ -29,20 +29,22 @@ public class TopHUDPanel : MonoBehaviour
         {
             if (!_resultShown)
             {
-                string score = matchController.Player1Score > matchController.Player2Score ?
-                                matchController.Player1Score.ToString() : matchController.Player2Score.ToString();
-                resultPanel.Show(matchController.Winner, score);
+                int winnerScore = networkRoom.Winner == PlayerSlot.Player1
+                    ? networkRoom.Player1Score
+                    : networkRoom.Player2Score;
+                resultPanel.Show(networkRoom.Winner, winnerScore.ToString());
                 _resultShown = true;
             }
+
             return;
         }
 
         _resultShown = false;
 
-        txtP1Score.text = "Player1 : " + matchController.Player1Score.ToString();
-        txtP2Score.text = "Player2 : " + matchController.Player2Score.ToString();
-
-        txtTimer.text = phase == MatchPhase.SuddenDeath ?
-            "Sudden Death!" : Mathf.CeilToInt(matchController.CountdownTimer).ToString();
+        txtP1Score.text = "Player1 : " + networkRoom.Player1Score;
+        txtP2Score.text = "Player2 : " + networkRoom.Player2Score;
+        txtTimer.text = phase == MatchPhase.SuddenDeath
+            ? "Sudden Death!"
+            : networkRoom.RemainingSeconds.ToString();
     }
 }

@@ -1,4 +1,4 @@
-﻿using Unity.Netcode;
+using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
 
@@ -8,6 +8,9 @@ using UnityEngine;
 public class NetworkPlayer : NetworkBehaviour
 {
     private readonly NetworkVariable<PlayerSlot> _slot = new(PlayerSlot.None);
+    private readonly NetworkVariable<bool> _facingRight = new(true);
+    private readonly NetworkVariable<bool> _isRespawning = new(false);
+
 
     private PlayerController _player;
     private PlayerInputReader _inputReader;
@@ -38,7 +41,15 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void Update()
     {
-        if (!IsClient || !IsOwner)
+        if (IsServer)
+            SyncPresentationState();
+
+        if (!IsClient)
+            return;
+
+        _player.ApplyPresentation(_facingRight.Value, _isRespawning.Value);
+
+        if (!IsOwner)
             return;
 
         PlayerInputState input = _inputReader.ConsumeInput();
@@ -70,6 +81,7 @@ public class NetworkPlayer : NetworkBehaviour
         // 服务器是当前玩家物理和玩法状态的唯一执行端
         _body.simulated = true;
         _player.enabled = true;
+        SyncPresentationState();
     }
 
     public override void OnNetworkDespawn()
@@ -87,4 +99,14 @@ public class NetworkPlayer : NetworkBehaviour
 
         Debug.Log($"[NetworkPlayer] Client {OwnerClientId} assigned to {current}.");
     }
+
+    private void SyncPresentationState()
+    {
+        if (_facingRight.Value != _player.IsFacingRight)
+            _facingRight.Value = _player.IsFacingRight;
+
+        if (_isRespawning.Value != _player.IsRespawning)
+            _isRespawning.Value = _player.IsRespawning;
+    }
+
 }

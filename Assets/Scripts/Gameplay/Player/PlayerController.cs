@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 /// <summary>
 /// 使用外部输入驱动服务器权威运动，并处理朝向、死亡重生和移动锁定
@@ -35,16 +35,21 @@ public class PlayerController : MonoBehaviour
     private PlayerInputState _input;
 
     public bool IsRespawning => _isRespawning;
+    public bool IsFacingRight => _isFacingRight;
+
     public PlayerSlot Slot => _playerSlot;
 
     private Rigidbody2D _body;
     private Transform _visualRoot;
     private SpriteRenderer[] _spriteRenderers;
+    private float _visualFacingScaleX;
+
 
     private void Awake()
     {
         _body = GetComponent<Rigidbody2D>();
         _visualRoot = transform.Find("VisualRoot");
+        _visualFacingScaleX = Mathf.Abs(_visualRoot.localScale.x);
 
         _spriteRenderers = GetComponentsInChildren<SpriteRenderer>();
     }
@@ -105,16 +110,10 @@ public class PlayerController : MonoBehaviour
 
     private void UpdateFacing(float moveAxis)
     {
-        if (moveAxis == 0f)   return;
+        if (moveAxis == 0f)
+            return;
 
-        bool _nowInputDir = moveAxis > 0;
-        if (_nowInputDir != _isFacingRight)
-        {
-            _isFacingRight = _nowInputDir;
-            Vector3 scale = _visualRoot.transform.localScale;
-            scale.x *= -1;
-            _visualRoot.transform.localScale = scale;
-        }
+        ApplyFacing(moveAxis > 0f);
     }
 
     private void Dead()
@@ -125,14 +124,7 @@ public class PlayerController : MonoBehaviour
         _blinkTimer = _blinkInterval;
 
         RefreshMoveState();
-        
-        if (!_isFacingRight)
-        {
-            _isFacingRight = true;
-            Vector3 scale = _visualRoot.transform.localScale;
-            scale.x *= -1;
-            _visualRoot.transform.localScale = scale;
-        }
+        ApplyFacing(true);
         _body.position = _respawnPoint.position;
     }
 
@@ -170,6 +162,19 @@ public class PlayerController : MonoBehaviour
     }
 
     /// <summary>
+    /// 客户端根据服务器复制的状态更新纯表现，不参与移动和重生判定。
+    /// </summary>
+    public void ApplyPresentation(bool facingRight, bool isRespawning)
+    {
+        ApplyFacing(facingRight);
+
+        bool visible = !isRespawning || Mathf.FloorToInt(Time.time / _blinkInterval) % 2 == 0;
+        foreach (SpriteRenderer renderer in _spriteRenderers)
+            renderer.enabled = visible;
+    }
+
+
+    /// <summary>
     /// 接收服务器从网络层得到的最新输入意图
     /// </summary>
     public void SetInput(PlayerInputState input)
@@ -203,6 +208,16 @@ public class PlayerController : MonoBehaviour
             _body.velocity = Vector2.zero;
         }
     }
+
+    private void ApplyFacing(bool facingRight)
+    {
+        _isFacingRight = facingRight;
+
+        Vector3 scale = _visualRoot.localScale;
+        scale.x = facingRight ? _visualFacingScaleX : -_visualFacingScaleX;
+        _visualRoot.localScale = scale;
+    }
+
 
     public void ResetToSpawn()
     {
