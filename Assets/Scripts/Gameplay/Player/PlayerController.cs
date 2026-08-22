@@ -33,6 +33,7 @@ public class PlayerController : MonoBehaviour
 
     private PlayerSlot _playerSlot;
     private PlayerInputState _input;
+    private bool _positionSnapRequested;
 
     public bool IsRespawning => _isRespawning;
     public bool IsFacingRight => _isFacingRight;
@@ -126,6 +127,7 @@ public class PlayerController : MonoBehaviour
         RefreshMoveState();
         ApplyFacing(true);
         _body.position = _respawnPoint.position;
+        _positionSnapRequested = true;
     }
 
     private void Respawn()
@@ -228,6 +230,7 @@ public class PlayerController : MonoBehaviour
 
         _body.velocity = Vector2.zero;
         _body.position = _respawnPoint.position;
+        _positionSnapRequested = true;
 
         foreach (SpriteRenderer renderer in _spriteRenderers)
         {
@@ -235,5 +238,13 @@ public class PlayerController : MonoBehaviour
         }
 
         RefreshMoveState();
+    }
+
+
+    public bool ConsumePositionSnapRequest()
+    {
+        bool requested = _positionSnapRequested;
+        _positionSnapRequested = false;
+        return requested;
     }
 }
