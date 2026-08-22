@@ -1,4 +1,4 @@
-﻿using Unity.Netcode;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -49,13 +49,16 @@ public class RoomStatusPanel : MonoBehaviour
         return networkPlayer == null ? PlayerSlot.None : networkPlayer.Slot;
     }
 
-    private void Refresh(NetworkRoomState state, PlayerSlot slot, string error)
+private void Refresh(NetworkRoomState state, PlayerSlot slot, string error)
     {
         txtStatus.text = state switch
         {
             NetworkRoomState.Connecting => "Connecting",
             NetworkRoomState.WaitingPlayers => "Waiting for player",
             NetworkRoomState.Countdown => "Starting",
+            NetworkRoomState.MatchPaused => "Match paused - reconnecting",
+            NetworkRoomState.Reconnecting => "Reconnecting",
+            NetworkRoomState.ConnectionFailed => "Connection failed",
             _ => string.IsNullOrEmpty(error) ? "Offline" : error
         };
 

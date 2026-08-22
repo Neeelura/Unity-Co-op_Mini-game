@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Text;
+
 using Unity.Netcode;
 using UnityEngine;
 
@@ -31,6 +34,12 @@ public class NetworkRoom : NetworkBehaviour
 
 
     private readonly Dictionary<ulong, PlayerSlot> _slots = new();
+    private readonly Dictionary<PlayerSlot, string> _reconnectTokens = new();
+    private readonly Dictionary<PlayerSlot, float> _reconnectDeadlines = new();
+    private readonly HashSet<ulong> _reconnectingClients = new();
+
+    private const float ReconnectTimeoutSeconds = 60f;
+
 
     public NetworkRoomState ClientState { get; private set; } = NetworkRoomState.Offline;
     public string LastConnectionError { get; private set; } = string.Empty;
@@ -84,14 +93,17 @@ public class NetworkRoom : NetworkBehaviour
         networkManager.OnClientDisconnectCallback -= HandleDisconnected;
     }
 
-    private void Update()
+private void Update()
     {
-        if (IsServer && IsSpawned)
-            SyncMatchState();
+        if (!IsServer || !IsSpawned)
+            return;
+
+        ExpireReconnectReservations();
+        SyncMatchState();
     }
 
 
-    private void ApproveConnection(
+private void ApproveConnection(
         NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
     {
         // Dedicated Server 也会经过连接审批，但它不占用玩家槽位或创建 PlayerObject。
@@ -104,14 +116,28 @@ public class NetworkRoom : NetworkBehaviour
             return;
         }
 
-        PlayerSlot slot = GetFreeSlot();
+        ExpireReconnectReservations();
+
+        string reconnectToken = ReadReconnectToken(request.Payload);
+        PlayerSlot slot = FindReservedSlot(reconnectToken);
+        bool isReconnect = slot != PlayerSlot.None;
+
+        if (!isReconnect)
+            slot = GetFreeSlot();
+
         bool approved = slot != PlayerSlot.None;
 
         if (approved)
         {
-            _slots[request.ClientNetworkId] = slot;
+            if (string.IsNullOrEmpty(reconnectToken))
+                reconnectToken = Guid.NewGuid().ToString("N");
 
-            // NGO 会按审批结果直接在对应出生点创建玩家对象
+            _slots[request.ClientNetworkId] = slot;
+            _reconnectTokens[slot] = reconnectToken;
+
+            if (isReconnect)
+                _reconnectingClients.Add(request.ClientNetworkId);
+
             Transform spawnPoint = GetSpawnPoint(slot);
             response.PlayerPrefabHash = GetPlayerPrefab(slot).PrefabIdHash;
             response.Position = spawnPoint.position;
@@ -124,9 +150,17 @@ public class NetworkRoom : NetworkBehaviour
         response.Reason = approved ? string.Empty : "Room is full.";
     }
 
-    private void HandleConnected(ulong clientId)
+private void HandleConnected(ulong clientId)
     {
-        if (!networkManager.IsServer || clientId == NetworkManager.ServerClientId)
+        if (!networkManager.IsServer)
+        {
+            if (clientId == networkManager.LocalClientId)
+                ConnectionSucceeded();
+
+            return;
+        }
+
+        if (clientId == NetworkManager.ServerClientId)
             return;
 
         if (!_slots.TryGetValue(clientId, out PlayerSlot slot))
@@ -144,46 +178,62 @@ public class NetworkRoom : NetworkBehaviour
         }
 
         Transform spawnPoint = GetSpawnPoint(slot);
+        bool isReconnect = _reconnectingClients.Remove(clientId);
+        _reconnectDeadlines.Remove(slot);
 
-        // 网络对象创建完成后，再交给比赛模块登记运行时玩家
         networkPlayer.ConfigureServer(slot, spawnPoint);
         matchController.RegisterPlayer(networkPlayer.Player);
 
-        // 两名玩家都完成连接后，由服务器通知所有客户端进入开始阶段
-        _serverState.Value = _slots.Count >= 2 ? NetworkRoomState.Countdown : NetworkRoomState.WaitingPlayers;
+        if (isReconnect)
+            matchController.ResumeAfterReconnect();
+
+        _serverState.Value = GetRoomState();
     }
 
-    private PlayerSlot GetFreeSlot()
+private PlayerSlot GetFreeSlot()
     {
-        // 首个客户端成为 Player1，第二个成为 Player2
-        if (!_slots.ContainsValue(PlayerSlot.Player1))
+        // 首个客户端成为 Player1，第二个成为 Player2；断线预留期间不复用槽位
+        if (!_slots.ContainsValue(PlayerSlot.Player1) &&
+            !_reconnectDeadlines.ContainsKey(PlayerSlot.Player1))
             return PlayerSlot.Player1;
 
-        if (!_slots.ContainsValue(PlayerSlot.Player2))
+        if (!_slots.ContainsValue(PlayerSlot.Player2) &&
+            !_reconnectDeadlines.ContainsKey(PlayerSlot.Player2))
             return PlayerSlot.Player2;
 
         return PlayerSlot.None;
     }
 
-    private void HandleDisconnected(ulong clientId)
+private void HandleDisconnected(ulong clientId)
     {
         if (networkManager.IsServer)
         {
             if (_slots.TryGetValue(clientId, out PlayerSlot slot))
             {
-                matchController.UnregisterPlayer(slot);
                 _slots.Remove(clientId);
+                _reconnectDeadlines[slot] = Time.unscaledTime + ReconnectTimeoutSeconds;
 
-                if (IsSpawned)
-                    _serverState.Value = NetworkRoomState.WaitingPlayers;
+                if (matchController.IsActive)
+                {
+                    matchController.PauseForDisconnect();
+                    _serverState.Value = NetworkRoomState.MatchPaused;
+                }
+                else
+                {
+                    _serverState.Value = NetworkRoomState.Reconnecting;
+                }
             }
 
             return;
         }
 
-        // 连接审批失败时，服务器填写的 Reason 会出现在这里
-        LastConnectionError = networkManager.DisconnectReason;
-        SetClientState(NetworkRoomState.Offline);
+        if (clientId == networkManager.LocalClientId)
+        {
+            LastConnectionError = string.IsNullOrEmpty(networkManager.DisconnectReason)
+                ? "Connection lost."
+                : networkManager.DisconnectReason;
+            BeginReconnecting();
+        }
     }
 
     public void BeginConnecting()
@@ -197,6 +247,30 @@ public class NetworkRoom : NetworkBehaviour
         LastConnectionError = "Failed to start connection.";
         SetClientState(NetworkRoomState.Offline);
     }
+    public void ConnectionSucceeded()
+    {
+        LastConnectionError = string.Empty;
+        SetClientState(_serverState.Value);
+    }
+
+    public void BeginReconnecting()
+    {
+        LastConnectionError = "Reconnecting...";
+        SetClientState(NetworkRoomState.Reconnecting);
+    }
+
+    public void ReconnectTimedOut()
+    {
+        LastConnectionError = "Reconnect timed out.";
+        SetClientState(NetworkRoomState.ConnectionFailed);
+    }
+
+    public void ConnectionFailed(string reason)
+    {
+        LastConnectionError = string.IsNullOrEmpty(reason) ? "Connection failed." : reason;
+        SetClientState(NetworkRoomState.ConnectionFailed);
+    }
+
 
     public void RequestRestart()
     {
@@ -232,6 +306,69 @@ public class NetworkRoom : NetworkBehaviour
         _remainingSeconds.Value = Mathf.CeilToInt(matchController.CountdownTimer);
         _winner.Value = matchController.Winner;
     }
+    private string ReadReconnectToken(byte[] payload)
+    {
+        return payload == null || payload.Length == 0
+            ? string.Empty
+            : Encoding.UTF8.GetString(payload);
+    }
+
+    private PlayerSlot FindReservedSlot(string token)
+    {
+        if (string.IsNullOrEmpty(token))
+            return PlayerSlot.None;
+
+        foreach (var pair in _reconnectTokens)
+        {
+            if (_reconnectDeadlines.ContainsKey(pair.Key) && pair.Value == token)
+                return pair.Key;
+        }
+
+        return PlayerSlot.None;
+    }
+
+    private void ExpireReconnectReservations()
+    {
+        PlayerSlot expiredSlot = PlayerSlot.None;
+
+        foreach (var pair in _reconnectDeadlines)
+        {
+            if (Time.unscaledTime >= pair.Value)
+            {
+                expiredSlot = pair.Key;
+                break;
+            }
+        }
+
+        if (expiredSlot == PlayerSlot.None)
+            return;
+
+        _reconnectDeadlines.Remove(expiredSlot);
+        _reconnectTokens.Remove(expiredSlot);
+
+        if (matchController.IsActive)
+        {
+            matchController.EndConnectionFailure(expiredSlot);
+            _serverState.Value = NetworkRoomState.ConnectionFailed;
+        }
+        else
+        {
+            _serverState.Value = NetworkRoomState.WaitingPlayers;
+        }
+    }
+
+    private NetworkRoomState GetRoomState()
+    {
+        if (matchController.Phase == MatchPhase.Finished)
+            return NetworkRoomState.ConnectionFailed;
+
+        if (matchController.Phase == MatchPhase.Playing ||
+            matchController.Phase == MatchPhase.SuddenDeath)
+            return NetworkRoomState.Countdown;
+
+        return _slots.Count >= 2 ? NetworkRoomState.Countdown : NetworkRoomState.WaitingPlayers;
+    }
+
 
 
     private NetworkObject GetPlayerPrefab(PlayerSlot slot)

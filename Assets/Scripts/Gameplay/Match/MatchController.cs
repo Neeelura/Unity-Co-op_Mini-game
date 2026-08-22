@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 /// <summary>
 /// 管理比赛阶段、倒计时、计分以及运行时玩家注册
@@ -22,34 +22,55 @@ public class MatchController : MonoBehaviour
     private float _waitTime = 3f;
     private float _matchDuration = 90f;
     private int _preSuddenDeathScore;
+    private bool _isPaused;
+    private float _resumeCountdownTimer;
+
+
 
     public MatchPhase Phase => _phase;
     public int Player1Score => _player1Score;
     public int Player2Score => _player2Score;
     public float CountdownTimer => _countdownTimer;
     public PlayerSlot Winner => _winner;
+    public bool IsActive => _phase == MatchPhase.Countdown || _phase == MatchPhase.Playing || _phase == MatchPhase.SuddenDeath;
+    public bool IsPaused => _isPaused;
+
 
     private void OnEnable()
     {
         targetSpawner.OnCaptured += HandleTargetCaptured;
     }
 
-    void Update()
+void Update()
     {
-        if (_phase != MatchPhase.Countdown && _phase != MatchPhase.Playing)   return;
+        if (_isPaused)
+            return;
+
+        if (_resumeCountdownTimer > 0f)
+        {
+            _resumeCountdownTimer -= Time.deltaTime;
+            if (_resumeCountdownTimer <= 0f &&
+                (_phase == MatchPhase.Playing || _phase == MatchPhase.SuddenDeath))
+            {
+                _player1.SetMatchMoveEnable(true);
+                _player2.SetMatchMoveEnable(true);
+                targetSpawner.StartSpawning();
+            }
+
+            return;
+        }
+
+        if (_phase != MatchPhase.Countdown && _phase != MatchPhase.Playing)
+            return;
 
         _countdownTimer -= Time.deltaTime;
-        if (_countdownTimer <= 0)
+        if (_countdownTimer <= 0f)
         {
-            _countdownTimer = 0;
+            _countdownTimer = 0f;
             if (_phase == MatchPhase.Countdown)
-            {
                 StartMatch();
-            }
             else if (_phase == MatchPhase.Playing)
-            {
                 SettlementResults();
-            }
         }
     }
 
@@ -58,12 +79,14 @@ public class MatchController : MonoBehaviour
         targetSpawner.OnCaptured -= HandleTargetCaptured;
     }
 
-    public void EnterMatch()
+public void EnterMatch()
     {
         // 两名玩家都由服务器创建并注册后，比赛才可以进入倒计时
         if (_player1 == null || _player2 == null)
             return;
 
+        _isPaused = false;
+        _resumeCountdownTimer = 0f;
         _phase = MatchPhase.Countdown;
 
         _player1Score = 0;
@@ -80,6 +103,51 @@ public class MatchController : MonoBehaviour
 
         targetSpawner.ResetSpawner();
     }
+public void PauseForDisconnect()
+    {
+        if (!IsActive)
+            return;
+
+        _isPaused = true;
+        _resumeCountdownTimer = 0f;
+        targetSpawner.StopSpawning();
+
+        if (_player1 != null)
+            _player1.SetMatchMoveEnable(false);
+        if (_player2 != null)
+            _player2.SetMatchMoveEnable(false);
+    }
+
+public void ResumeAfterReconnect()
+    {
+        if (!_isPaused || _player1 == null || _player2 == null)
+            return;
+
+        _isPaused = false;
+        _resumeCountdownTimer = 3f;
+        targetSpawner.ResetSpawner();
+        _player1.SetMatchMoveEnable(false);
+        _player2.SetMatchMoveEnable(false);
+    }
+
+public void EndConnectionFailure(PlayerSlot disconnectedSlot)
+    {
+        _isPaused = false;
+        _resumeCountdownTimer = 0f;
+        _phase = MatchPhase.Finished;
+        _countdownTimer = 0f;
+        _winner = disconnectedSlot == PlayerSlot.Player1
+            ? PlayerSlot.Player2
+            : PlayerSlot.Player1;
+
+        targetSpawner.StopSpawning();
+
+        if (_player1 != null)
+            _player1.SetMatchMoveEnable(false);
+        if (_player2 != null)
+            _player2.SetMatchMoveEnable(false);
+    }
+
 
     private void StartMatch()
     {
@@ -95,18 +163,18 @@ public class MatchController : MonoBehaviour
 
     private void HandleTargetCaptured(PlayerSlot playerSlot)
     {
-        if (_phase != MatchPhase.Playing && _phase != MatchPhase.SuddenDeath) return;
+        if (_isPaused || (_phase != MatchPhase.Playing && _phase != MatchPhase.SuddenDeath))
+            return;
 
         if (playerSlot == PlayerSlot.Player1)
             _player1Score++;
         else if (playerSlot == PlayerSlot.Player2)
             _player2Score++;
 
-        if (_phase == MatchPhase.SuddenDeath)
-        {
-            if (_player1Score - _preSuddenDeathScore >= 5 || _player2Score - _preSuddenDeathScore >= 5)
-                SettlementResults();
-        }
+        if (_phase == MatchPhase.SuddenDeath &&
+            (_player1Score - _preSuddenDeathScore >= 5 ||
+             _player2Score - _preSuddenDeathScore >= 5))
+            SettlementResults();
     }
 
     private void SettlementResults()
@@ -124,20 +192,25 @@ public class MatchController : MonoBehaviour
         }
     }
 
-    private void EndMatch(PlayerSlot winner)
+private void EndMatch(PlayerSlot winner)
     {
+        _isPaused = false;
+        _resumeCountdownTimer = 0f;
         _phase = MatchPhase.Finished;
         _countdownTimer = 0;
         _winner = winner;
 
-        _player1.SetMatchMoveEnable(false);
-        _player2.SetMatchMoveEnable(false);
+        if (_player1 != null)
+            _player1.SetMatchMoveEnable(false);
+        if (_player2 != null)
+            _player2.SetMatchMoveEnable(false);
+
         targetSpawner.StopSpawning();
     }
 
     public void RegisterPlayer(PlayerController player)
     {
-        player.SetMatchMoveEnable(false);
+        player.SetMatchMoveEnable(!_isPaused);
 
         if (player.Slot == PlayerSlot.Player1)
             _player1 = player;
@@ -158,8 +231,10 @@ public class MatchController : MonoBehaviour
         EnterWaiting();
     }
 
-    private void EnterWaiting()
+private void EnterWaiting()
     {
+        _isPaused = false;
+        _resumeCountdownTimer = 0f;
         _phase = MatchPhase.Waiting;
         _countdownTimer = 0f;
         _winner = PlayerSlot.None;
