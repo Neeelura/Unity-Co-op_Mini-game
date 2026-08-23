@@ -1,23 +1,21 @@
-using System;
 using Unity.Netcode;
 using UnityEngine;
 
 /// <summary>
-/// 检测服务器上的玩家触碰并发出捕获事件，同时负责各端的目标浮动表现
+/// 在客户端检测本地 Owner 触碰，并向该玩家的网络组件报告当前目标 ID。
 /// </summary>
 public class Target : NetworkBehaviour
 {
-    private int _targetId = -1;
-    private int _anchorId = -1;
-
-    public event Action<Target, PlayerSlot> OnCaptured;
+    private readonly NetworkVariable<int> _targetId = new(
+        -1,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server);
 
     private Transform _visualRoot;
     private Vector3 _startPosition;
-    private bool _isCaptured;
+    private bool _captureReported;
 
-    public int TargetId => _targetId;
-    public int AnchorId => _anchorId;
+    public int TargetId => _targetId.Value;
 
     private void Awake()
     {
@@ -35,40 +33,30 @@ public class Target : NetworkBehaviour
         _visualRoot.localPosition = _startPosition + Vector3.up * offsetY;
     }
 
-    public void InitializeServer(int targetId, int anchorId)
+    public void InitializeServer(int targetId)
     {
-        if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer)
-            return;
-
-        _targetId = targetId;
-        _anchorId = anchorId;
+        if (IsServer && IsSpawned)
+            _targetId.Value = targetId;
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        // 首个通过服务器校验的物理回调立即锁定目标，同一物理帧不设槽位优先级。
-        if (!IsServer || _isCaptured ||
-            !TryGetValidPlayer(collision, out PlayerSlot playerSlot))
-            return;
-
-        _isCaptured = true;
-        OnCaptured?.Invoke(this, playerSlot);
+        TryReportCapture(collision);
     }
 
-    private static bool TryGetValidPlayer(Collider2D collision, out PlayerSlot playerSlot)
+    private void OnTriggerStay2D(Collider2D collision)
     {
-        playerSlot = PlayerSlot.None;
+        TryReportCapture(collision);
+    }
 
-        if (!collision.TryGetComponent(out NetworkPlayer networkPlayer) ||
-            !networkPlayer.IsServer ||
-            !networkPlayer.IsSpawned ||
-            networkPlayer.Slot == PlayerSlot.None ||
-            networkPlayer.Player == null ||
-            networkPlayer.Player.Slot != networkPlayer.Slot ||
-            networkPlayer.Player.IsRespawning)
-            return false;
+    private void TryReportCapture(Collider2D collision)
+    {
+        if (!IsClient || _captureReported || _targetId.Value <= 0 ||
+            !collision.TryGetComponent(out NetworkPlayer networkPlayer) ||
+            !networkPlayer.IsOwner || networkPlayer.Slot == PlayerSlot.None ||
+            networkPlayer.Player == null || networkPlayer.Player.IsRespawning)
+            return;
 
-        playerSlot = networkPlayer.Slot;
-        return true;
+        _captureReported = networkPlayer.ReportTargetCaptured(_targetId.Value);
     }
 }

@@ -32,6 +32,8 @@ public class NetworkRoom : NetworkBehaviour
     private readonly NetworkVariable<int> _player2Score = new();
     private readonly NetworkVariable<int> _remainingSeconds = new();
     private readonly NetworkVariable<PlayerSlot> _winner = new(PlayerSlot.None);
+    private readonly NetworkVariable<bool> _canMove = new();
+
 
 
     private readonly Dictionary<ulong, PlayerSlot> _slots = new();
@@ -51,6 +53,8 @@ public class NetworkRoom : NetworkBehaviour
     public int Player2Score => _player2Score.Value;
     public int RemainingSeconds => _remainingSeconds.Value;
     public PlayerSlot Winner => _winner.Value;
+    public bool CanMove => _canMove.Value;
+
 
 
     private void Awake()
@@ -315,6 +319,8 @@ private void HandleDisconnected(ulong clientId)
         _player2Score.Value = matchController.Player2Score;
         _remainingSeconds.Value = Mathf.CeilToInt(matchController.CountdownTimer);
         _winner.Value = matchController.Winner;
+        _canMove.Value = matchController.CanPlayersMove;
+
     }
     private string ReadReconnectToken(byte[] payload)
     {
@@ -389,5 +395,15 @@ private void HandleDisconnected(ulong clientId)
     private Transform GetSpawnPoint(PlayerSlot slot)
     {
         return slot == PlayerSlot.Player1 ? player1SpawnPoint : player2SpawnPoint;
+    }
+
+
+public bool TryCaptureTarget(PlayerSlot playerSlot, uint matchId, int targetId)
+    {
+        if (!IsServer || !IsSpawned || matchId != _matchId.Value ||
+            !_canMove.Value || playerSlot == PlayerSlot.None)
+            return false;
+
+        return matchController.TryCaptureTarget(playerSlot, targetId);
     }
 }

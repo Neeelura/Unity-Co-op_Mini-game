@@ -22,6 +22,13 @@ public class NetworkBoot : MonoBehaviour
     private const float ReconnectTimeoutSeconds = 60f;
     private const float ReconnectIntervalSeconds = 2f;
 
+    private const string NetworkDelayArgument = "-networkDelayMs=";
+    private const string LongNetworkDelayArgument = "--network-delay-ms=";
+    private const string NetworkJitterArgument = "-networkJitterMs=";
+    private const string LongNetworkJitterArgument = "--network-jitter-ms=";
+    private const string NetworkDropRateArgument = "-networkDropRate=";
+    private const string LongNetworkDropRateArgument = "--network-drop-rate=";
+
 #if !UNITY_SERVER
     private const string ClientKeyArgument = "-clientKey=";
     private const string LongClientKeyArgument = "--client-key=";
@@ -34,6 +41,7 @@ public class NetworkBoot : MonoBehaviour
 
     private void Start()
     {
+        ConfigureNetworkSimulator();
         transport.SetConnectionData(ip, port, ip);
 
 #if UNITY_SERVER
@@ -45,6 +53,36 @@ public class NetworkBoot : MonoBehaviour
         networkManager.OnClientDisconnectCallback += HandleClientDisconnected;
         StartClientConnection();
 #endif
+    }
+
+    private void ConfigureNetworkSimulator()
+    {
+        int delay = GetCommandLineInt(NetworkDelayArgument, LongNetworkDelayArgument, 0, 2000);
+        int jitter = GetCommandLineInt(NetworkJitterArgument, LongNetworkJitterArgument, 0, 1000);
+        int dropRate = GetCommandLineInt(NetworkDropRateArgument, LongNetworkDropRateArgument, 0, 100);
+
+        transport.SetDebugSimulatorParameters(delay, jitter, dropRate);
+        Debug.Log($"[NetworkBoot] Network simulator: delay={delay} ms, jitter={jitter} ms, drop={dropRate}%.");
+    }
+
+    private static int GetCommandLineInt(string argumentName, string longArgumentName, int min, int max)
+    {
+        string value = GetCommandLineValue(argumentName, longArgumentName);
+        return int.TryParse(value, out int result) ? Mathf.Clamp(result, min, max) : 0;
+    }
+
+    private static string GetCommandLineValue(string argumentName, string longArgumentName)
+    {
+        foreach (string argument in Environment.GetCommandLineArgs())
+        {
+            if (argument.StartsWith(argumentName, StringComparison.OrdinalIgnoreCase))
+                return argument.Substring(argumentName.Length).Trim();
+
+            if (argument.StartsWith(longArgumentName, StringComparison.OrdinalIgnoreCase))
+                return argument.Substring(longArgumentName.Length).Trim();
+        }
+
+        return string.Empty;
     }
 
 #if !UNITY_SERVER
@@ -161,16 +199,7 @@ public class NetworkBoot : MonoBehaviour
 
     private static string GetCommandLineClientKey()
     {
-        foreach (string argument in Environment.GetCommandLineArgs())
-        {
-            if (argument.StartsWith(ClientKeyArgument, StringComparison.OrdinalIgnoreCase))
-                return argument.Substring(ClientKeyArgument.Length).Trim();
-
-            if (argument.StartsWith(LongClientKeyArgument, StringComparison.OrdinalIgnoreCase))
-                return argument.Substring(LongClientKeyArgument.Length).Trim();
-        }
-
-        return string.Empty;
+        return GetCommandLineValue(ClientKeyArgument, LongClientKeyArgument);
     }
 
     private string ClaimAutomaticClientKey()

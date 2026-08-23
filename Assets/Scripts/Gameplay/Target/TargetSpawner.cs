@@ -4,19 +4,19 @@ using Unity.Netcode;
 using UnityEngine;
 
 /// <summary>
-/// 由服务器管理目标的生成、销毁和延迟重生，并向比赛模块转发捕获结果
+/// 由服务器管理目标生成、首个有效捕获报告和延迟重生。
 /// </summary>
 public class TargetSpawner : MonoBehaviour
 {
     public Target targetPrefab;
     public Transform[] spawnPoints;
 
-    private float _spawnDelay = 0.5f;
+    private const float SpawnDelay = 0.5f;
+
     private Target _currentTarget;
     private int _currentTargetId = -1;
     private int _nextTargetId;
-
-    private int _preSpawnIndex = -1;
+    private int _previousSpawnIndex = -1;
     private Coroutine _spawnCoroutine;
     private bool _isSpawning;
 
@@ -32,9 +32,27 @@ public class TargetSpawner : MonoBehaviour
         SpawnTarget();
     }
 
+    public bool TryCapture(PlayerSlot playerSlot, int targetId)
+    {
+        if (!_isSpawning || playerSlot == PlayerSlot.None ||
+            _currentTarget == null || targetId != _currentTargetId)
+            return false;
+
+        Target capturedTarget = _currentTarget;
+        _currentTarget = null;
+        _currentTargetId = -1;
+
+        if (capturedTarget.NetworkObject.IsSpawned)
+            capturedTarget.NetworkObject.Despawn();
+
+        OnCaptured?.Invoke(playerSlot, targetId);
+        _spawnCoroutine = StartCoroutine(SpawnAfterDelay());
+        return true;
+    }
+
     private void SpawnTarget()
     {
-        if (!IsServerActive())
+        if (!IsServerActive() || !_isSpawning)
             return;
 
         int anchorId = SelectSpawnIndex();
@@ -42,49 +60,27 @@ public class TargetSpawner : MonoBehaviour
         Transform spawnPoint = spawnPoints[anchorId];
 
         _currentTarget = Instantiate(targetPrefab, spawnPoint.position, Quaternion.identity);
-        _currentTarget.InitializeServer(targetId, anchorId);
         _currentTargetId = targetId;
-        _currentTarget.OnCaptured += HandleTargetCaptured;
         _currentTarget.NetworkObject.Spawn();
-        _preSpawnIndex = anchorId;
+        _currentTarget.InitializeServer(targetId);
+        _previousSpawnIndex = anchorId;
     }
 
     private int SelectSpawnIndex()
     {
-        // 避免目标连续出现在同一个出生点。
         int pointIndex;
         do
         {
             pointIndex = UnityEngine.Random.Range(0, spawnPoints.Length);
         }
-        while (pointIndex == _preSpawnIndex);
+        while (spawnPoints.Length > 1 && pointIndex == _previousSpawnIndex);
 
         return pointIndex;
     }
 
-    private void HandleTargetCaptured(Target target, PlayerSlot playerSlot)
-    {
-        // 旧目标的延迟回调不能销毁新目标或触发重复计分。
-        if (!_isSpawning ||
-            target == null ||
-            target != _currentTarget ||
-            target.TargetId != _currentTargetId)
-            return;
-
-        int capturedTargetId = _currentTargetId;
-        target.OnCaptured -= HandleTargetCaptured;
-        target.NetworkObject.Despawn();
-        _currentTarget = null;
-        _currentTargetId = -1;
-
-        OnCaptured?.Invoke(playerSlot, capturedTargetId);
-
-        _spawnCoroutine = StartCoroutine(SpawnAfterDelay());
-    }
-
     private IEnumerator SpawnAfterDelay()
     {
-        yield return new WaitForSeconds(_spawnDelay);
+        yield return new WaitForSeconds(SpawnDelay);
 
         _spawnCoroutine = null;
         if (_isSpawning)
@@ -94,7 +90,7 @@ public class TargetSpawner : MonoBehaviour
     public void ResetSpawner()
     {
         StopSpawning();
-        _preSpawnIndex = -1;
+        _previousSpawnIndex = -1;
     }
 
     public void StopSpawning()
@@ -110,15 +106,14 @@ public class TargetSpawner : MonoBehaviour
             _spawnCoroutine = null;
         }
 
-        if (_currentTarget == null)
+        if (_currentTarget != null)
         {
-            _currentTargetId = -1;
-            return;
+            if (_currentTarget.NetworkObject.IsSpawned)
+                _currentTarget.NetworkObject.Despawn();
+
+            _currentTarget = null;
         }
 
-        _currentTarget.OnCaptured -= HandleTargetCaptured;
-        _currentTarget.NetworkObject.Despawn();
-        _currentTarget = null;
         _currentTargetId = -1;
     }
 
