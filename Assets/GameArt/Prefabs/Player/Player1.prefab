@@ -723,7 +723,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   leftKey: 97
   rightKey: 100
-  jumpKey: 32
+  jumpKey: 119
 --- !u!114 &7844100331044570214
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -736,8 +736,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 67eb09dabbd62b64fa998efdcf9a7a03, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  moveSpeed: 5
-  jumpSpeed: 7
+  moveSpeed: 6
+  jumpSpeed: 8
   groundCheck: {fileID: 6131127244387738594}
   groundCheckSize: {x: 0.5, y: 0.1}
   groundMask:
@@ -756,7 +756,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 2850044647
+  GlobalObjectIdHash: 78749656
   InScenePlacedSourceGlobalObjectIdHash: 0
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1

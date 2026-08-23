@@ -161,12 +161,7 @@ private void ApproveConnection(
 private void HandleConnected(ulong clientId)
     {
         if (!networkManager.IsServer)
-        {
-            if (clientId == networkManager.LocalClientId)
-                ConnectionSucceeded();
-
             return;
-        }
 
         if (clientId == NetworkManager.ServerClientId)
             return;
@@ -214,33 +209,23 @@ private PlayerSlot GetFreeSlot()
 
 private void HandleDisconnected(ulong clientId)
     {
-        if (networkManager.IsServer)
-        {
-            if (_slots.TryGetValue(clientId, out PlayerSlot slot))
-            {
-                _slots.Remove(clientId);
-                _reconnectDeadlines[slot] = Time.unscaledTime + ReconnectTimeoutSeconds;
-
-                if (matchController.IsActive)
-                {
-                    matchController.PauseForDisconnect();
-                    _serverState.Value = NetworkRoomState.MatchPaused;
-                }
-                else
-                {
-                    _serverState.Value = NetworkRoomState.Reconnecting;
-                }
-            }
-
+        if (!networkManager.IsServer)
             return;
-        }
 
-        if (clientId == networkManager.LocalClientId)
+        if (_slots.TryGetValue(clientId, out PlayerSlot slot))
         {
-            LastConnectionError = string.IsNullOrEmpty(networkManager.DisconnectReason)
-                ? "Connection lost."
-                : networkManager.DisconnectReason;
-            BeginReconnecting();
+            _slots.Remove(clientId);
+            _reconnectDeadlines[slot] = Time.unscaledTime + ReconnectTimeoutSeconds;
+
+            if (matchController.IsActive)
+            {
+                matchController.PauseForDisconnect();
+                _serverState.Value = NetworkRoomState.MatchPaused;
+            }
+            else
+            {
+                _serverState.Value = NetworkRoomState.Reconnecting;
+            }
         }
     }
 
@@ -250,11 +235,7 @@ private void HandleDisconnected(ulong clientId)
         SetClientState(NetworkRoomState.Connecting);
     }
 
-    public void ConnectionStartFailed()
-    {
-        LastConnectionError = "Failed to start connection.";
-        SetClientState(NetworkRoomState.Offline);
-    }
+
     public void ConnectionSucceeded()
     {
         LastConnectionError = string.Empty;
@@ -306,7 +287,7 @@ private void HandleDisconnected(ulong clientId)
         ClientState = state;
     }
 
-    private void SyncMatchState()
+private void SyncMatchState()
     {
         MatchPhase currentPhase = matchController.Phase;
         if (currentPhase == MatchPhase.Countdown &&
@@ -321,6 +302,13 @@ private void HandleDisconnected(ulong clientId)
         _winner.Value = matchController.Winner;
         _canMove.Value = matchController.CanPlayersMove;
 
+        NetworkRoomState roomState = GetRoomState();
+        bool connectionFailureResult =
+            _serverState.Value == NetworkRoomState.ConnectionFailed &&
+            currentPhase == MatchPhase.Finished;
+
+        if (!connectionFailureResult && _serverState.Value != roomState)
+            _serverState.Value = roomState;
     }
     private string ReadReconnectToken(byte[] payload)
     {
@@ -373,16 +361,26 @@ private void HandleDisconnected(ulong clientId)
         }
     }
 
-    private NetworkRoomState GetRoomState()
+private NetworkRoomState GetRoomState()
     {
-        if (matchController.Phase == MatchPhase.Finished)
-            return NetworkRoomState.ConnectionFailed;
+        if (matchController.IsPaused)
+            return NetworkRoomState.MatchPaused;
 
-        if (matchController.Phase == MatchPhase.Playing ||
-            matchController.Phase == MatchPhase.SuddenDeath)
-            return NetworkRoomState.Countdown;
+        if (_reconnectDeadlines.Count > 0)
+            return NetworkRoomState.Reconnecting;
 
-        return _slots.Count >= 2 ? NetworkRoomState.Countdown : NetworkRoomState.WaitingPlayers;
+        return matchController.Phase switch
+        {
+            MatchPhase.Countdown => NetworkRoomState.Countdown,
+            MatchPhase.Playing => matchController.CanPlayersMove
+                ? NetworkRoomState.Playing
+                : NetworkRoomState.Countdown,
+            MatchPhase.SuddenDeath => matchController.CanPlayersMove
+                ? NetworkRoomState.SuddenDeath
+                : NetworkRoomState.Countdown,
+            MatchPhase.Finished => NetworkRoomState.Finished,
+            _ => NetworkRoomState.WaitingPlayers
+        };
     }
 
 

@@ -1,5 +1,5 @@
 /// <summary>
-/// 表示客户端进入正式比赛前所处的房间阶段
+/// 表示客户端连接和比赛过程中显示的房间状态。
 /// </summary>
 public enum NetworkRoomState
 {
@@ -7,6 +7,9 @@ public enum NetworkRoomState
     Connecting,
     WaitingPlayers,
     Countdown,
+    Playing,
+    SuddenDeath,
+    Finished,
     MatchPaused,
     Reconnecting,
     ConnectionFailed
