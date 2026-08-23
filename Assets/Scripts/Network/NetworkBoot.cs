@@ -1,13 +1,7 @@
-using Unity.Netcode;
-using Unity.Netcode.Transports.UTP;
-using UnityEngine;
-
-/// <summary>
-/// 配置本地网络地址，并根据构建类型自动启动服务器或客户端
-/// </summary>
 using System;
 using System.Collections;
 using System.Text;
+using System.Threading;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
@@ -28,8 +22,15 @@ public class NetworkBoot : MonoBehaviour
     private const float ReconnectTimeoutSeconds = 60f;
     private const float ReconnectIntervalSeconds = 2f;
 
+#if !UNITY_SERVER
+    private const string ClientKeyArgument = "-clientKey=";
+    private const string LongClientKeyArgument = "--client-key=";
+    private const int AutomaticClientCount = 2;
+
     private string _reconnectToken;
     private Coroutine _reconnectRoutine;
+    private Mutex _clientIdentityMutex;
+#endif
 
     private void Start()
     {
@@ -39,7 +40,7 @@ public class NetworkBoot : MonoBehaviour
         if (!networkManager.StartServer())
             Debug.LogError("[NetworkBoot] 启动服务端失败");
 #else
-        _reconnectToken = Guid.NewGuid().ToString("N");
+        _reconnectToken = ResolveReconnectToken();
         networkManager.OnClientConnectedCallback += HandleClientConnected;
         networkManager.OnClientDisconnectCallback += HandleClientDisconnected;
         StartClientConnection();
@@ -49,11 +50,13 @@ public class NetworkBoot : MonoBehaviour
 #if !UNITY_SERVER
     private void OnDestroy()
     {
-        if (networkManager == null)
-            return;
+        if (networkManager != null)
+        {
+            networkManager.OnClientConnectedCallback -= HandleClientConnected;
+            networkManager.OnClientDisconnectCallback -= HandleClientDisconnected;
+        }
 
-        networkManager.OnClientConnectedCallback -= HandleClientConnected;
-        networkManager.OnClientDisconnectCallback -= HandleClientDisconnected;
+        ReleaseClientIdentity();
     }
 
     private void StartClientConnection()
@@ -70,12 +73,7 @@ public class NetworkBoot : MonoBehaviour
         if (networkManager.IsServer || clientId != networkManager.LocalClientId)
             return;
 
-        if (_reconnectRoutine != null)
-        {
-            StopCoroutine(_reconnectRoutine);
-            _reconnectRoutine = null;
-        }
-
+        StopReconnect();
         networkRoom.ConnectionSucceeded();
     }
 
@@ -87,6 +85,7 @@ public class NetworkBoot : MonoBehaviour
         string reason = networkManager.DisconnectReason;
         if (!string.IsNullOrEmpty(reason) && reason.Contains("Room is full"))
         {
+            StopReconnect();
             networkRoom.ConnectionFailed(reason);
             return;
         }
@@ -100,6 +99,15 @@ public class NetworkBoot : MonoBehaviour
             _reconnectRoutine = StartCoroutine(ReconnectLoop());
     }
 
+    private void StopReconnect()
+    {
+        if (_reconnectRoutine == null)
+            return;
+
+        StopCoroutine(_reconnectRoutine);
+        _reconnectRoutine = null;
+    }
+
     private IEnumerator ReconnectLoop()
     {
         networkRoom.BeginReconnecting();
@@ -108,17 +116,108 @@ public class NetworkBoot : MonoBehaviour
         while (Time.unscaledTime < deadline)
         {
             if (networkManager.IsListening)
+            {
                 networkManager.Shutdown();
 
-            yield return new WaitForSecondsRealtime(ReconnectIntervalSeconds);
+                while (networkManager.ShutdownInProgress)
+                    yield return null;
+            }
 
+            float nextAttemptTime = Time.unscaledTime + ReconnectIntervalSeconds;
             networkManager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(_reconnectToken);
+
             if (networkManager.StartClient())
+            {
+                while (networkManager.IsListening &&
+                       !networkManager.IsConnectedClient &&
+                       Time.unscaledTime < nextAttemptTime)
+                {
+                    yield return null;
+                }
+
+                if (networkManager.IsConnectedClient)
+                    yield break;
+            }
+
+            while (Time.unscaledTime < nextAttemptTime)
                 yield return null;
         }
 
+        if (networkManager.IsListening)
+            networkManager.Shutdown();
+
         networkRoom.ReconnectTimedOut();
         _reconnectRoutine = null;
+    }
+
+    private string ResolveReconnectToken()
+    {
+        string clientKey = GetCommandLineClientKey();
+        if (string.IsNullOrEmpty(clientKey))
+            clientKey = ClaimAutomaticClientKey();
+
+        return $"two-player-capture:{clientKey}";
+    }
+
+    private static string GetCommandLineClientKey()
+    {
+        foreach (string argument in Environment.GetCommandLineArgs())
+        {
+            if (argument.StartsWith(ClientKeyArgument, StringComparison.OrdinalIgnoreCase))
+                return argument.Substring(ClientKeyArgument.Length).Trim();
+
+            if (argument.StartsWith(LongClientKeyArgument, StringComparison.OrdinalIgnoreCase))
+                return argument.Substring(LongClientKeyArgument.Length).Trim();
+        }
+
+        return string.Empty;
+    }
+
+    private string ClaimAutomaticClientKey()
+    {
+        for (int index = 1; index <= AutomaticClientCount; index++)
+        {
+            Mutex mutex = new(false, $"Two_Player_Platform_Capture_Client_{index}");
+            bool acquired;
+
+            try
+            {
+                acquired = mutex.WaitOne(0);
+            }
+            catch (AbandonedMutexException)
+            {
+                acquired = true;
+            }
+
+            if (acquired)
+            {
+                _clientIdentityMutex = mutex;
+                return $"local{index}";
+            }
+
+            mutex.Dispose();
+        }
+
+        // 第三个客户端仍可连接并收到服务器的房间已满提示。
+        return Guid.NewGuid().ToString("N");
+    }
+
+    private void ReleaseClientIdentity()
+    {
+        if (_clientIdentityMutex == null)
+            return;
+
+        try
+        {
+            _clientIdentityMutex.ReleaseMutex();
+        }
+        catch (ApplicationException)
+        {
+            // 进程退出或域重载时互斥锁可能已由系统释放。
+        }
+
+        _clientIdentityMutex.Dispose();
+        _clientIdentityMutex = null;
     }
 #endif
 }

@@ -26,6 +26,7 @@ public class NetworkRoom : NetworkBehaviour
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
+    private readonly NetworkVariable<uint> _matchId = new();
     private readonly NetworkVariable<MatchPhase> _matchPhase = new(MatchPhase.Waiting);
     private readonly NetworkVariable<int> _player1Score = new();
     private readonly NetworkVariable<int> _player2Score = new();
@@ -40,9 +41,11 @@ public class NetworkRoom : NetworkBehaviour
 
     private const float ReconnectTimeoutSeconds = 60f;
 
+    private MatchPhase _lastSyncedMatchPhase = MatchPhase.Waiting;
 
     public NetworkRoomState ClientState { get; private set; } = NetworkRoomState.Offline;
     public string LastConnectionError { get; private set; } = string.Empty;
+    public uint MatchId => _matchId.Value;
     public MatchPhase MatchPhase => _matchPhase.Value;
     public int Player1Score => _player1Score.Value;
     public int Player2Score => _player2Score.Value;
@@ -67,6 +70,7 @@ public class NetworkRoom : NetworkBehaviour
         if (IsServer)
         {
             _serverState.Value = NetworkRoomState.WaitingPlayers;
+            _lastSyncedMatchPhase = matchController.Phase;
             SyncMatchState();
         }
 
@@ -300,7 +304,13 @@ private void HandleDisconnected(ulong clientId)
 
     private void SyncMatchState()
     {
-        _matchPhase.Value = matchController.Phase;
+        MatchPhase currentPhase = matchController.Phase;
+        if (currentPhase == MatchPhase.Countdown &&
+            _lastSyncedMatchPhase != MatchPhase.Countdown)
+            _matchId.Value++;
+
+        _lastSyncedMatchPhase = currentPhase;
+        _matchPhase.Value = currentPhase;
         _player1Score.Value = matchController.Player1Score;
         _player2Score.Value = matchController.Player2Score;
         _remainingSeconds.Value = Mathf.CeilToInt(matchController.CountdownTimer);

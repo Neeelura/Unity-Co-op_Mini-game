@@ -13,11 +13,22 @@ public class TopHUDPanel : MonoBehaviour
     public ResultPanel resultPanel;
     public NetworkRoom networkRoom;
 
-    private bool _resultShown = false;
+    private bool _resultShown;
+    private uint _lastMatchId;
+    private bool _hasMatchId;
 
     // HUD 只读取比赛状态，不负责修改比赛规则
     private void Update()
     {
+        uint matchId = networkRoom.MatchId;
+        if (!_hasMatchId || matchId != _lastMatchId)
+        {
+            _hasMatchId = true;
+            _lastMatchId = matchId;
+            _resultShown = false;
+            resultPanel.gameObject.SetActive(false);
+        }
+
         MatchPhase phase = networkRoom.MatchPhase;
         bool isFinished = phase == MatchPhase.Finished;
 
@@ -40,6 +51,7 @@ public class TopHUDPanel : MonoBehaviour
         }
 
         _resultShown = false;
+        resultPanel.gameObject.SetActive(false);
 
         txtP1Score.text = "Player1 : " + networkRoom.Player1Score;
         txtP2Score.text = "Player2 : " + networkRoom.Player2Score;

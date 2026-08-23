@@ -1,3 +1,4 @@
+using Unity.Netcode;
 using UnityEngine;
 
 /// <summary>
@@ -22,6 +23,7 @@ public class MatchController : MonoBehaviour
     private float _waitTime = 3f;
     private float _matchDuration = 90f;
     private int _preSuddenDeathScore;
+    private int _lastCapturedTargetId = -1;
     private bool _isPaused;
     private float _resumeCountdownTimer;
 
@@ -41,9 +43,9 @@ public class MatchController : MonoBehaviour
         targetSpawner.OnCaptured += HandleTargetCaptured;
     }
 
-void Update()
+private void Update()
     {
-        if (_isPaused)
+        if (!IsServerActive() || _isPaused)
             return;
 
         if (_resumeCountdownTimer > 0f)
@@ -77,10 +79,16 @@ void Update()
     private void OnDisable()
     {
         targetSpawner.OnCaptured -= HandleTargetCaptured;
+
+        if (IsServerActive())
+            targetSpawner.StopSpawning();
     }
 
 public void EnterMatch()
     {
+        if (!IsServerActive())
+            return;
+
         // 两名玩家都由服务器创建并注册后，比赛才可以进入倒计时
         if (_player1 == null || _player2 == null)
             return;
@@ -105,7 +113,7 @@ public void EnterMatch()
     }
 public void PauseForDisconnect()
     {
-        if (!IsActive)
+        if (!IsServerActive() || !IsActive)
             return;
 
         _isPaused = true;
@@ -120,7 +128,7 @@ public void PauseForDisconnect()
 
 public void ResumeAfterReconnect()
     {
-        if (!_isPaused || _player1 == null || _player2 == null)
+        if (!IsServerActive() || !_isPaused || _player1 == null || _player2 == null)
             return;
 
         _isPaused = false;
@@ -132,6 +140,9 @@ public void ResumeAfterReconnect()
 
 public void EndConnectionFailure(PlayerSlot disconnectedSlot)
     {
+        if (!IsServerActive())
+            return;
+
         _isPaused = false;
         _resumeCountdownTimer = 0f;
         _phase = MatchPhase.Finished;
@@ -161,15 +172,21 @@ public void EndConnectionFailure(PlayerSlot disconnectedSlot)
         targetSpawner.StartSpawning();
     }
 
-    private void HandleTargetCaptured(PlayerSlot playerSlot)
+    private void HandleTargetCaptured(PlayerSlot playerSlot, int targetId)
     {
-        if (_isPaused || (_phase != MatchPhase.Playing && _phase != MatchPhase.SuddenDeath))
+        if (!IsServerActive() || _isPaused ||
+            (_phase != MatchPhase.Playing && _phase != MatchPhase.SuddenDeath) ||
+            targetId <= _lastCapturedTargetId)
             return;
 
         if (playerSlot == PlayerSlot.Player1)
             _player1Score++;
         else if (playerSlot == PlayerSlot.Player2)
             _player2Score++;
+        else
+            return;
+
+        _lastCapturedTargetId = targetId;
 
         if (_phase == MatchPhase.SuddenDeath &&
             (_player1Score - _preSuddenDeathScore >= 5 ||
@@ -210,7 +227,10 @@ private void EndMatch(PlayerSlot winner)
 
     public void RegisterPlayer(PlayerController player)
     {
-        player.SetMatchMoveEnable(!_isPaused);
+        if (!IsServerActive())
+            return;
+
+        player.SetMatchMoveEnable(false);
 
         if (player.Slot == PlayerSlot.Player1)
             _player1 = player;
@@ -223,6 +243,9 @@ private void EndMatch(PlayerSlot winner)
 
     public void UnregisterPlayer(PlayerSlot slot)
     {
+        if (!IsServerActive())
+            return;
+
         if (slot == PlayerSlot.Player1)
             _player1 = null;
         else if (slot == PlayerSlot.Player2)
@@ -233,6 +256,9 @@ private void EndMatch(PlayerSlot winner)
 
 private void EnterWaiting()
     {
+        if (!IsServerActive())
+            return;
+
         _isPaused = false;
         _resumeCountdownTimer = 0f;
         _phase = MatchPhase.Waiting;
@@ -247,4 +273,9 @@ private void EnterWaiting()
         if (_player2 != null)
             _player2.SetMatchMoveEnable(false);
     }
+    private static bool IsServerActive()
+    {
+        return NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
+    }
+
 }

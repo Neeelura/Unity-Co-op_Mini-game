@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.Collections;
+using Unity.Netcode;
 using UnityEngine;
 
 /// <summary>
-/// 管理目标的生成、销毁和延迟重生，并向比赛模块转发捕获结果
+/// 由服务器管理目标的生成、销毁和延迟重生，并向比赛模块转发捕获结果
 /// </summary>
 public class TargetSpawner : MonoBehaviour
 {
@@ -12,15 +13,20 @@ public class TargetSpawner : MonoBehaviour
 
     private float _spawnDelay = 0.5f;
     private Target _currentTarget;
-    private int _preSpawnIndex = -1;
+    private int _currentTargetId = -1;
+    private int _nextTargetId;
 
+    private int _preSpawnIndex = -1;
     private Coroutine _spawnCoroutine;
     private bool _isSpawning;
 
-    public event Action<PlayerSlot> OnCaptured;
+    public event Action<PlayerSlot, int> OnCaptured;
 
     public void StartSpawning()
     {
+        if (!IsServerActive())
+            return;
+
         StopSpawning();
         _isSpawning = true;
         SpawnTarget();
@@ -28,17 +34,24 @@ public class TargetSpawner : MonoBehaviour
 
     private void SpawnTarget()
     {
-        int pointIndex = SelectSpawnIndex();
-        Transform spawnPoint = spawnPoints[pointIndex];
+        if (!IsServerActive())
+            return;
+
+        int anchorId = SelectSpawnIndex();
+        int targetId = ++_nextTargetId;
+        Transform spawnPoint = spawnPoints[anchorId];
 
         _currentTarget = Instantiate(targetPrefab, spawnPoint.position, Quaternion.identity);
+        _currentTarget.InitializeServer(targetId, anchorId);
+        _currentTargetId = targetId;
         _currentTarget.OnCaptured += HandleTargetCaptured;
-        _preSpawnIndex = pointIndex;
+        _currentTarget.NetworkObject.Spawn();
+        _preSpawnIndex = anchorId;
     }
 
     private int SelectSpawnIndex()
     {
-        // 避免目标连续出现在同一个出生点
+        // 避免目标连续出现在同一个出生点。
         int pointIndex;
         do
         {
@@ -49,17 +62,24 @@ public class TargetSpawner : MonoBehaviour
         return pointIndex;
     }
 
-    private void HandleTargetCaptured(PlayerSlot playerSlot)
+    private void HandleTargetCaptured(Target target, PlayerSlot playerSlot)
     {
-        _currentTarget.OnCaptured -= HandleTargetCaptured;
+        // 旧目标的延迟回调不能销毁新目标或触发重复计分。
+        if (!_isSpawning ||
+            target == null ||
+            target != _currentTarget ||
+            target.TargetId != _currentTargetId)
+            return;
 
-        Destroy(_currentTarget.gameObject);
+        int capturedTargetId = _currentTargetId;
+        target.OnCaptured -= HandleTargetCaptured;
+        target.NetworkObject.Despawn();
         _currentTarget = null;
+        _currentTargetId = -1;
 
-        OnCaptured?.Invoke(playerSlot);
+        OnCaptured?.Invoke(playerSlot, capturedTargetId);
 
-        if (_isSpawning)
-            _spawnCoroutine = StartCoroutine(SpawnAfterDelay());
+        _spawnCoroutine = StartCoroutine(SpawnAfterDelay());
     }
 
     private IEnumerator SpawnAfterDelay()
@@ -79,6 +99,9 @@ public class TargetSpawner : MonoBehaviour
 
     public void StopSpawning()
     {
+        if (!IsServerActive())
+            return;
+
         _isSpawning = false;
 
         if (_spawnCoroutine != null)
@@ -87,11 +110,20 @@ public class TargetSpawner : MonoBehaviour
             _spawnCoroutine = null;
         }
 
-        if (_currentTarget != null)
+        if (_currentTarget == null)
         {
-            _currentTarget.OnCaptured -= HandleTargetCaptured;
-            Destroy(_currentTarget.gameObject);
-            _currentTarget = null;
+            _currentTargetId = -1;
+            return;
         }
+
+        _currentTarget.OnCaptured -= HandleTargetCaptured;
+        _currentTarget.NetworkObject.Despawn();
+        _currentTarget = null;
+        _currentTargetId = -1;
+    }
+
+    private static bool IsServerActive()
+    {
+        return NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
     }
 }
