@@ -29,11 +29,9 @@ public class PlayerController : MonoBehaviour
     private PlayerSlot _playerSlot;
     private float _visualFacingScaleX;
     private float _respawnLockTimer;
-    private float _blinkTimer;
     private bool _matchCanMove;
     private bool _isFacingRight = true;
     private bool _isRespawning;
-    private bool _isBlinking;
     private bool _isConfigured;
 
     public bool IsRespawning => _isRespawning;
@@ -78,53 +76,45 @@ private void FixedUpdate()
             ApplyFacing(input.MoveAxis > 0f);
     }
 
-private void BeginRespawn()
+    private void BeginRespawn()
     {
         _isRespawning = true;
         _respawnLockTimer = RespawnLockTime;
-        _blinkTimer = BlinkInterval;
-        _isBlinking = false;
-        _inputReader.ClearInput();
-        _body.simulated = false;
-        _body.velocity = Vector2.zero;
-        PlaceAtRespawnPosition();
-        ApplyFacing(true);
+        MoveToSpawnPoint();
     }
 
-private void UpdateRespawn(float deltaTime)
+    private void Update()
     {
-        _body.velocity = Vector2.zero;
-        PlaceAtRespawnPosition();
-        _respawnLockTimer -= deltaTime;
-        _blinkTimer -= deltaTime;
+        if (!_isRespawning)
+            return;
+
+        if (_matchCanMove)
+            _respawnLockTimer -= Time.deltaTime;
 
         if (_respawnLockTimer <= 0f)
         {
-            _inputReader.ClearInput();
             _isRespawning = false;
-            SetRenderersVisible(true);
-            PlaceAtRespawnPosition();
-            _body.simulated = _matchCanMove;
-            return;
+            RefreshMovement();
         }
 
-        if (_blinkTimer <= 0f)
-        {
-            _blinkTimer = BlinkInterval;
-            _isBlinking = !_isBlinking;
-            SetRenderersVisible(!_isBlinking);
-        }
+        UpdateBlink(_isRespawning);
     }
 
-public void SetMatchMoveEnable(bool canMove)
+    public void SetMovementEnabled(bool canMove)
     {
-        if (_matchCanMove != canMove)
-            _inputReader.ClearInput();
+        if (_matchCanMove == canMove)
+            return;
 
         _matchCanMove = canMove;
-        _body.simulated = canMove && !_isRespawning;
+        RefreshMovement();
+    }
 
-        if (!canMove)
+    private void RefreshMovement()
+    {
+        bool enabledNow = _isConfigured && _matchCanMove && !_isRespawning;
+        _inputReader.enabled = enabledNow;
+        _body.simulated = enabledNow;
+        if (!enabledNow)
         {
             _inputReader.ClearInput();
             _body.velocity = Vector2.zero;
@@ -134,8 +124,14 @@ public void SetMatchMoveEnable(bool canMove)
     public void ApplyPresentation(bool facingRight, bool isRespawning)
     {
         ApplyFacing(facingRight);
+        UpdateBlink(isRespawning);
+    }
+
+    private void UpdateBlink(bool isRespawning)
+    {
         bool visible = !isRespawning || Mathf.FloorToInt(Time.time / BlinkInterval) % 2 == 0;
-        SetRenderersVisible(visible);
+        foreach (SpriteRenderer renderer in _spriteRenderers)
+            renderer.enabled = visible;
     }
 
     public void Configure(PlayerSlot slot, Vector2 spawnPosition)
@@ -152,15 +148,18 @@ public void ResetToSpawn()
             return;
 
         _isRespawning = false;
-        _isBlinking = false;
         _respawnLockTimer = 0f;
-        _blinkTimer = 0f;
+        MoveToSpawnPoint();
+    }
+
+    private void MoveToSpawnPoint()
+    {
         _inputReader.ClearInput();
-        _body.simulated = false;
         _body.velocity = Vector2.zero;
-        PlaceAtRespawnPosition();
-        _body.simulated = _matchCanMove;
-        SetRenderersVisible(true);
+        transform.position = _respawnPosition;
+        _body.position = _respawnPosition;
+        RefreshMovement();
+        UpdateBlink(_isRespawning);
         ApplyFacing(true);
     }
 
@@ -170,25 +169,5 @@ public void ResetToSpawn()
         Vector3 scale = _visualRoot.localScale;
         scale.x = facingRight ? _visualFacingScaleX : -_visualFacingScaleX;
         _visualRoot.localScale = scale;
-    }
-
-    private void SetRenderersVisible(bool visible)
-    {
-        foreach (SpriteRenderer renderer in _spriteRenderers)
-            renderer.enabled = visible;
-    }
-
-
-private void Update()
-    {
-        if (_isConfigured && _matchCanMove && _isRespawning)
-            UpdateRespawn(Time.deltaTime);
-    }
-
-
-private void PlaceAtRespawnPosition()
-    {
-        transform.position = _respawnPosition;
-        _body.position = _respawnPosition;
     }
 }

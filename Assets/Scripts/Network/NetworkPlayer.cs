@@ -9,6 +9,7 @@ public class NetworkPlayer : NetworkBehaviour
     private readonly NetworkVariable<PlayerSlot> _slot = new(PlayerSlot.None);
     private readonly NetworkVariable<Vector2> _spawnPosition = new();
 
+    private const float InterpolationTicks = 2f;
     private const float RemoteSnapDistance = 2f;
 
     private PlayerController _player;
@@ -50,7 +51,7 @@ public class NetworkPlayer : NetworkBehaviour
         SetLocalAuthority(IsClient && IsOwner && _slot.Value != PlayerSlot.None);
 
         if (_slot.Value != PlayerSlot.None)
-            ConfigurePlayer(_slot.Value, _spawnPosition.Value);
+            _player.Configure(_slot.Value, _spawnPosition.Value);
 
         _observedMatchId = _networkRoom != null ? _networkRoom.MatchId : 0;
     }
@@ -62,7 +63,7 @@ public class NetworkPlayer : NetworkBehaviour
 
         if (IsOwner)
         {
-            _player.SetMatchMoveEnable(_networkRoom.CanMove);
+            _player.SetMovementEnabled(_networkRoom.CanMove);
 
             if (_observedMatchId != _networkRoom.MatchId)
             {
@@ -122,7 +123,7 @@ public class NetworkPlayer : NetworkBehaviour
         _remoteStartPosition = transform.position;
         _remoteState = state;
         _remoteLerpElapsed = 0f;
-        _remoteLerpDuration = 2f / NetworkManager.NetworkConfig.TickRate;
+        _remoteLerpDuration = InterpolationTicks / NetworkManager.NetworkConfig.TickRate;
 
         bool shouldSnap = !_hasRemoteState ||
                           (state.IsRespawning && !_remoteWasRespawning) ||
@@ -189,7 +190,6 @@ public class NetworkPlayer : NetworkBehaviour
 
         _spawnPosition.Value = spawnPoint.position;
         _slot.Value = slot;
-        ConfigurePlayer(slot, spawnPoint.position);
     }
 
     public override void OnGainedOwnership()
@@ -211,7 +211,6 @@ public class NetworkPlayer : NetworkBehaviour
         if (NetworkManager != null && NetworkManager.NetworkTickSystem != null)
             NetworkManager.NetworkTickSystem.Tick -= HandleNetworkTick;
 
-        _inputReader.ClearInput();
         SetLocalAuthority(false);
         _networkRoom = null;
     }
@@ -221,7 +220,7 @@ public class NetworkPlayer : NetworkBehaviour
         if (current == PlayerSlot.None)
             return;
 
-        ConfigurePlayer(current, _spawnPosition.Value);
+        _player.Configure(current, _spawnPosition.Value);
         SetLocalAuthority(IsClient && IsOwner);
 
         gameObject.name = current.ToString();
@@ -231,12 +230,7 @@ public class NetworkPlayer : NetworkBehaviour
     private void HandleSpawnPositionChanged(Vector2 previous, Vector2 current)
     {
         if (_slot.Value != PlayerSlot.None)
-            ConfigurePlayer(_slot.Value, current);
-    }
-
-    private void ConfigurePlayer(PlayerSlot slot, Vector2 spawnPosition)
-    {
-        _player.Configure(slot, spawnPosition);
+            _player.Configure(_slot.Value, current);
     }
 
 private void SetLocalAuthority(bool hasAuthority)
@@ -244,15 +238,17 @@ private void SetLocalAuthority(bool hasAuthority)
         if (_inputReader == null || _player == null || _body == null)
             return;
 
-        _inputReader.enabled = hasAuthority;
+
         _player.enabled = hasAuthority;
 
         if (hasAuthority)
         {
-            _player.SetMatchMoveEnable(_networkRoom != null && _networkRoom.CanMove);
+            _player.SetMovementEnabled(_networkRoom != null && _networkRoom.CanMove);
             return;
         }
 
+        _player.SetMovementEnabled(false);
+        _inputReader.enabled = false;
         _inputReader.ClearInput();
         _body.velocity = Vector2.zero;
         _body.simulated = false;
