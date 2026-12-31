@@ -61,7 +61,7 @@ private void Refresh(NetworkRoomState state, PlayerSlot slot, string error)
             NetworkRoomState.Finished => "Finished",
             NetworkRoomState.MatchPaused => "Match paused - reconnecting",
             NetworkRoomState.Reconnecting => "Reconnecting",
-            NetworkRoomState.ConnectionFailed => "Connection failed",
+            NetworkRoomState.ConnectionFailed => string.IsNullOrEmpty(error) ? "Connection failed" : error,
             _ => string.IsNullOrEmpty(error) ? "Offline" : error
         };
 

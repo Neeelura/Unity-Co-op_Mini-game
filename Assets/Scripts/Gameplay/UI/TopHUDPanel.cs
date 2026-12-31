@@ -13,50 +13,47 @@ public class TopHUDPanel : MonoBehaviour
     public ResultPanel resultPanel;
     public NetworkRoom networkRoom;
 
-    private bool _resultShown;
-    private uint _lastMatchId;
-    private bool _hasMatchId;
+    private bool? _finished;
+    private int _lastP1 = -1;
+    private int _lastP2 = -1;
+    private int _lastSeconds = int.MinValue;
 
-    // HUD 只读取比赛状态，不负责修改比赛规则
     private void Update()
     {
-        uint matchId = networkRoom.MatchId;
-        if (!_hasMatchId || matchId != _lastMatchId)
+        bool finished = networkRoom.MatchPhase == MatchPhase.Finished;
+        if (_finished != finished)
         {
-            _hasMatchId = true;
-            _lastMatchId = matchId;
-            _resultShown = false;
-            resultPanel.gameObject.SetActive(false);
+            _finished = finished;
+            txtP1Score.gameObject.SetActive(!finished);
+            txtP2Score.gameObject.SetActive(!finished);
+            txtTimer.gameObject.SetActive(!finished);
+            if (finished)
+                resultPanel.Show(networkRoom.Winner, networkRoom.Player1Score, networkRoom.Player2Score);
+            else
+                resultPanel.gameObject.SetActive(false);
         }
 
-        MatchPhase phase = networkRoom.MatchPhase;
-        bool isFinished = phase == MatchPhase.Finished;
-
-        txtP1Score.gameObject.SetActive(!isFinished);
-        txtP2Score.gameObject.SetActive(!isFinished);
-        txtTimer.gameObject.SetActive(!isFinished);
-
-        if (isFinished)
-        {
-            if (!_resultShown)
-            {
-                int winnerScore = networkRoom.Winner == PlayerSlot.Player1
-                    ? networkRoom.Player1Score
-                    : networkRoom.Player2Score;
-                resultPanel.Show(networkRoom.Winner, winnerScore.ToString());
-                _resultShown = true;
-            }
-
+        if (finished)
             return;
+
+        if (_lastP1 != networkRoom.Player1Score)
+        {
+            _lastP1 = networkRoom.Player1Score;
+            txtP1Score.text = $"Player1 : {_lastP1}";
         }
 
-        _resultShown = false;
-        resultPanel.gameObject.SetActive(false);
+        if (_lastP2 != networkRoom.Player2Score)
+        {
+            _lastP2 = networkRoom.Player2Score;
+            txtP2Score.text = $"Player2 : {_lastP2}";
+        }
 
-        txtP1Score.text = "Player1 : " + networkRoom.Player1Score;
-        txtP2Score.text = "Player2 : " + networkRoom.Player2Score;
-        txtTimer.text = phase == MatchPhase.SuddenDeath && networkRoom.CanMove
-            ? "Sudden Death!"
-            : networkRoom.RemainingSeconds.ToString();
+        bool suddenDeath = networkRoom.MatchPhase == MatchPhase.SuddenDeath && networkRoom.CanMove;
+        int seconds = suddenDeath ? -1 : networkRoom.RemainingSeconds;
+        if (_lastSeconds != seconds)
+        {
+            _lastSeconds = seconds;
+            txtTimer.text = suddenDeath ? "Sudden Death!" : seconds.ToString();
+        }
     }
 }
