@@ -85,7 +85,6 @@ public class NetworkPlayer : NetworkBehaviour
         {
             Sequence = ++_nextMotionSequence,
             Position = _body.position,
-            Velocity = _body.velocity,
             FacingRight = _player.IsFacingRight,
             IsRespawning = _player.IsRespawning
         };
@@ -100,7 +99,7 @@ public class NetworkPlayer : NetworkBehaviour
     {
         if (rpcParams.Receive.SenderClientId != OwnerClientId ||
             state.Sequence <= _lastReceivedMotionSequence ||
-            !IsFinite(state.Position) || !IsFinite(state.Velocity))
+            !IsFinite(state.Position))
             return;
 
         _lastReceivedMotionSequence = state.Sequence;
@@ -275,23 +274,5 @@ public class NetworkPlayer : NetworkBehaviour
 
         clientRpcParams = default;
         return false;
-    }
-}
-
-public struct PlayerMotionState : INetworkSerializable
-{
-    public uint Sequence;
-    public Vector2 Position;
-    public Vector2 Velocity;
-    public bool FacingRight;
-    public bool IsRespawning;
-
-    public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
-    {
-        serializer.SerializeValue(ref Sequence);
-        serializer.SerializeValue(ref Position);
-        serializer.SerializeValue(ref Velocity);
-        serializer.SerializeValue(ref FacingRight);
-        serializer.SerializeValue(ref IsRespawning);
     }
 }
