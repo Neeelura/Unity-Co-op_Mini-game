@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Text;
 using System.Threading;
@@ -7,8 +7,8 @@ using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 
 /// <summary>
-/// 配置本地网络地址，并根据构建类型自动启动服务器或客户端。
-/// 客户端断线后使用固定 token 尝试恢复原玩家槽位。
+/// 配置本地网络地址，并根据构建类型自动启动服务器或客户端
+/// 客户端断线后使用固定 token 尝试恢复原玩家槽位
 /// </summary>
 public class NetworkBoot : MonoBehaviour
 {
