@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Text;
 
 using Unity.Netcode;
@@ -36,10 +34,22 @@ public class NetworkRoom : NetworkBehaviour
 
 
 
-    private readonly Dictionary<ulong, PlayerSlot> _slots = new();
-    private readonly Dictionary<PlayerSlot, string> _reconnectTokens = new();
-    private readonly Dictionary<PlayerSlot, float> _reconnectDeadlines = new();
-    private readonly HashSet<ulong> _reconnectingClients = new();
+    // ClientId 在每次连接时重新分配，Token 在断线预留期间保持不变。
+    private sealed class RoomSlot
+    {
+        public readonly PlayerSlot Id;
+        public ulong? ClientId;
+        public string Token;
+        public float ReservedUntil;
+        public bool Connected;
+
+        public RoomSlot(PlayerSlot id) => Id = id;
+        public bool IsReserved => ReservedUntil > 0f;
+        public bool IsFree => !ClientId.HasValue && !IsReserved;
+    }
+
+    private readonly RoomSlot _first = new(PlayerSlot.Player1);
+    private readonly RoomSlot _second = new(PlayerSlot.Player2);
 
     private const float ReconnectTimeoutSeconds = 60f;
 
@@ -126,107 +136,109 @@ private void ApproveConnection(
 
         ExpireReconnectReservations();
 
-        string reconnectToken = ReadReconnectToken(request.Payload);
-        PlayerSlot slot = FindReservedSlot(reconnectToken);
-        bool isReconnect = slot != PlayerSlot.None;
-
-        if (!isReconnect)
-            slot = GetFreeSlot();
-
-        bool approved = slot != PlayerSlot.None;
-
-        if (approved)
-        {
-            if (string.IsNullOrEmpty(reconnectToken))
-                reconnectToken = Guid.NewGuid().ToString("N");
-
-            _slots[request.ClientNetworkId] = slot;
-            _reconnectTokens[slot] = reconnectToken;
-
-            if (isReconnect)
-                _reconnectingClients.Add(request.ClientNetworkId);
-
-            Transform spawnPoint = GetSpawnPoint(slot);
-            response.PlayerPrefabHash = GetPlayerPrefab(slot).PrefabIdHash;
-            response.Position = spawnPoint.position;
-            response.Rotation = spawnPoint.rotation;
-        }
-
-        response.Approved = approved;
-        response.CreatePlayerObject = approved;
+        response.Approved = false;
+        response.CreatePlayerObject = false;
         response.Pending = false;
-        response.Reason = approved ? string.Empty : "Room is full.";
-    }
-
-private void HandleConnected(ulong clientId)
-    {
-        if (!networkManager.IsServer)
-            return;
-
-        if (clientId == NetworkManager.ServerClientId)
-            return;
-
-        if (!_slots.TryGetValue(clientId, out PlayerSlot slot))
+        string token = ReadReconnectToken(request.Payload);
+        RoomSlot slot = FindSlotByToken(token);
+        if (slot != null && slot.ClientId.HasValue)
         {
-            Debug.LogError($"[NetworkRoom] Client {clientId} connected without an assigned slot.");
+            response.Reason = "Client identity already in use.";
             return;
         }
 
-        if (!networkManager.ConnectedClients.TryGetValue(clientId, out NetworkClient client) ||
+        if (slot == null)
+            slot = _first.IsFree ? _first : _second.IsFree ? _second : null;
+
+        if (slot == null)
+        {
+            response.Reason = "Room is full.";
+            return;
+        }
+
+        // 审批先占位，等 PlayerObject 就绪后才视为已连接。
+        slot.ClientId = request.ClientNetworkId;
+        slot.Token = token;
+        Transform spawnPoint = GetSpawnPoint(slot.Id);
+        response.Approved = true;
+        response.CreatePlayerObject = true;
+        response.PlayerPrefabHash = GetPlayerPrefab(slot.Id).PrefabIdHash;
+        response.Position = spawnPoint.position;
+        response.Rotation = spawnPoint.rotation;
+    }
+
+    private RoomSlot FindSlotByToken(string token)
+    {
+        if (string.IsNullOrEmpty(token))
+            return null;
+
+        if (_first.Token == token)
+            return _first;
+
+        return _second.Token == token ? _second : null;
+    }
+
+    private RoomSlot FindSlot(ulong clientId)
+    {
+        if (_first.ClientId == clientId)
+            return _first;
+
+        return _second.ClientId == clientId ? _second : null;
+    }
+
+    private void HandleConnected(ulong clientId)
+    {
+        if (!networkManager.IsServer || clientId == NetworkManager.ServerClientId)
+            return;
+
+        RoomSlot slot = FindSlot(clientId);
+        if (slot == null ||
+            !networkManager.ConnectedClients.TryGetValue(clientId, out NetworkClient client) ||
             client.PlayerObject == null ||
-            !client.PlayerObject.TryGetComponent(out NetworkPlayer networkPlayer))
+            !client.PlayerObject.TryGetComponent(out NetworkPlayer player))
         {
-            Debug.LogError($"[NetworkRoom] Client {clientId} connected without a valid NetworkPlayer.");
+            Debug.LogError($"[NetworkRoom] Invalid player or slot for client {clientId}.");
+            networkManager.DisconnectClient(clientId);
             return;
         }
 
-        Transform spawnPoint = GetSpawnPoint(slot);
-        bool isReconnect = _reconnectingClients.Remove(clientId);
-        _reconnectDeadlines.Remove(slot);
+        slot.Connected = true;
+        slot.ReservedUntil = 0f;
+        player.ConfigureServer(slot.Id, GetSpawnPoint(slot.Id));
+        if (_first.Connected && _second.Connected)
+        {
+            if (matchController.IsPaused)
+                matchController.ResumeAfterReconnect();
+            else if (matchController.Phase == MatchPhase.Waiting)
+                matchController.BeginMatchCountdown();
+        }
 
-        networkPlayer.ConfigureServer(slot, spawnPoint);
-        matchController.RegisterPlayer(networkPlayer.Player);
-
-        if (isReconnect)
-            matchController.ResumeAfterReconnect();
-
-        _serverState.Value = GetRoomState();
+        SyncMatchState();
     }
 
-private PlayerSlot GetFreeSlot()
-    {
-        // 首个客户端成为 Player1，第二个成为 Player2；断线预留期间不复用槽位
-        if (!_slots.ContainsValue(PlayerSlot.Player1) &&
-            !_reconnectDeadlines.ContainsKey(PlayerSlot.Player1))
-            return PlayerSlot.Player1;
-
-        if (!_slots.ContainsValue(PlayerSlot.Player2) &&
-            !_reconnectDeadlines.ContainsKey(PlayerSlot.Player2))
-            return PlayerSlot.Player2;
-
-        return PlayerSlot.None;
-    }
-
-private void HandleDisconnected(ulong clientId)
+    private void HandleDisconnected(ulong clientId)
     {
         if (!networkManager.IsServer)
             return;
 
-        if (_slots.TryGetValue(clientId, out PlayerSlot slot))
-        {
-            _slots.Remove(clientId);
-            _reconnectDeadlines[slot] = Time.unscaledTime + ReconnectTimeoutSeconds;
+        RoomSlot slot = FindSlot(clientId);
+        if (slot == null)
+            return;
 
-            if (matchController.IsActive)
-            {
-                matchController.PauseForDisconnect();
-                _serverState.Value = NetworkRoomState.MatchPaused;
-            }
-            else
-            {
-                _serverState.Value = NetworkRoomState.Reconnecting;
-            }
+        slot.ClientId = null;
+        if (!slot.Connected)
+        {
+            if (!slot.IsReserved)
+                slot.Token = null;
+            return;
         }
+
+        slot.Connected = false;
+        slot.ReservedUntil = Time.unscaledTime + ReconnectTimeoutSeconds;
+        if (matchController.IsActive)
+            matchController.PauseForDisconnect();
+
+        SyncMatchState();
     }
 
     public void BeginConnecting()
@@ -270,7 +282,7 @@ private void HandleDisconnected(ulong clientId)
     [ServerRpc(RequireOwnership = false)]
     private void RequestRestartServerRpc()
     {
-        if (_slots.Count == 2 && matchController.Phase == MatchPhase.Finished)
+        if (_first.Connected && _second.Connected && matchController.Phase == MatchPhase.Finished)
             matchController.BeginMatchCountdown();
     }
 
@@ -317,47 +329,25 @@ private void SyncMatchState()
             : Encoding.UTF8.GetString(payload);
     }
 
-    private PlayerSlot FindReservedSlot(string token)
-    {
-        if (string.IsNullOrEmpty(token))
-            return PlayerSlot.None;
-
-        foreach (var pair in _reconnectTokens)
-        {
-            if (_reconnectDeadlines.ContainsKey(pair.Key) && pair.Value == token)
-                return pair.Key;
-        }
-
-        return PlayerSlot.None;
-    }
-
     private void ExpireReconnectReservations()
     {
-        PlayerSlot expiredSlot = PlayerSlot.None;
+        ExpireReservation(_first);
+        ExpireReservation(_second);
+    }
 
-        foreach (var pair in _reconnectDeadlines)
-        {
-            if (Time.unscaledTime >= pair.Value)
-            {
-                expiredSlot = pair.Key;
-                break;
-            }
-        }
-
-        if (expiredSlot == PlayerSlot.None)
+    private void ExpireReservation(RoomSlot slot)
+    {
+        if (!slot.IsReserved || Time.unscaledTime < slot.ReservedUntil)
             return;
 
-        _reconnectDeadlines.Remove(expiredSlot);
-        _reconnectTokens.Remove(expiredSlot);
+        slot.ReservedUntil = 0f;
+        if (!slot.ClientId.HasValue)
+            slot.Token = null;
 
         if (matchController.IsActive)
         {
-            matchController.EndMatchByDisconnect(expiredSlot);
+            matchController.EndMatchByDisconnect(slot.Id);
             _serverState.Value = NetworkRoomState.ConnectionFailed;
-        }
-        else
-        {
-            _serverState.Value = NetworkRoomState.WaitingPlayers;
         }
     }
 
@@ -366,7 +356,7 @@ private NetworkRoomState GetRoomState()
         if (matchController.IsPaused)
             return NetworkRoomState.MatchPaused;
 
-        if (_reconnectDeadlines.Count > 0)
+        if (_first.IsReserved || _second.IsReserved)
             return NetworkRoomState.Reconnecting;
 
         return matchController.Phase switch

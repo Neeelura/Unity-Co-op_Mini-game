@@ -26,7 +26,6 @@ public class PlayerController : MonoBehaviour
     private Transform _visualRoot;
     private SpriteRenderer[] _spriteRenderers;
     private Vector2 _respawnPosition;
-    private PlayerSlot _playerSlot;
     private float _visualFacingScaleX;
     private float _respawnLockTimer;
     private bool _matchCanMove;
@@ -36,7 +35,6 @@ public class PlayerController : MonoBehaviour
 
     public bool IsRespawning => _isRespawning;
     public bool IsFacingRight => _isFacingRight;
-    public PlayerSlot Slot => _playerSlot;
 
     private void Awake()
     {
@@ -134,9 +132,8 @@ private void FixedUpdate()
             renderer.enabled = visible;
     }
 
-    public void Configure(PlayerSlot slot, Vector2 spawnPosition)
+    public void Configure(Vector2 spawnPosition)
     {
-        _playerSlot = slot;
         _respawnPosition = spawnPosition;
         _isConfigured = true;
         ResetToSpawn();

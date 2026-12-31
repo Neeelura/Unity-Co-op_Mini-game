@@ -51,7 +51,7 @@ public class NetworkPlayer : NetworkBehaviour
         SetLocalAuthority(IsClient && IsOwner && _slot.Value != PlayerSlot.None);
 
         if (_slot.Value != PlayerSlot.None)
-            _player.Configure(_slot.Value, _spawnPosition.Value);
+            _player.Configure(_spawnPosition.Value);
 
         _observedMatchId = _networkRoom != null ? _networkRoom.MatchId : 0;
     }
@@ -220,7 +220,7 @@ public class NetworkPlayer : NetworkBehaviour
         if (current == PlayerSlot.None)
             return;
 
-        _player.Configure(current, _spawnPosition.Value);
+        _player.Configure(_spawnPosition.Value);
         SetLocalAuthority(IsClient && IsOwner);
 
         gameObject.name = current.ToString();
@@ -230,7 +230,7 @@ public class NetworkPlayer : NetworkBehaviour
     private void HandleSpawnPositionChanged(Vector2 previous, Vector2 current)
     {
         if (_slot.Value != PlayerSlot.None)
-            _player.Configure(_slot.Value, current);
+            _player.Configure(current);
     }
 
 private void SetLocalAuthority(bool hasAuthority)

@@ -2,7 +2,7 @@ using Unity.Netcode;
 using UnityEngine;
 
 /// <summary>
-/// 管理服务器权威的比赛阶段、倒计时、计分和玩家注册。
+/// 管理服务器权威的比赛阶段、倒计时、计分和胜负。
 /// </summary>
 public class MatchController : MonoBehaviour
 {
@@ -13,8 +13,6 @@ public class MatchController : MonoBehaviour
     private const float MatchDurationSeconds = 90f;
     private const int SuddenDeathScoreToWin = 5;
 
-    private PlayerController _player1;
-    private PlayerController _player2;
     private MatchPhase _phase;
     private int _player1Score;
     private int _player2Score;
@@ -76,7 +74,7 @@ public class MatchController : MonoBehaviour
 
     public void BeginMatchCountdown()
     {
-        if (!IsServerActive() || _player1 == null || _player2 == null)
+        if (!IsServerActive())
             return;
 
         _isPaused = false;
@@ -102,7 +100,7 @@ public class MatchController : MonoBehaviour
 
     public void ResumeAfterReconnect()
     {
-        if (!IsServerActive() || !_isPaused || _player1 == null || _player2 == null)
+        if (!IsServerActive() || !_isPaused)
             return;
 
         _isPaused = false;
@@ -132,20 +130,6 @@ public class MatchController : MonoBehaviour
 
         AddScore(playerSlot);
         return true;
-    }
-
-    public void RegisterPlayer(PlayerController player)
-    {
-        if (!IsServerActive())
-            return;
-
-        if (player.Slot == PlayerSlot.Player1)
-            _player1 = player;
-        else if (player.Slot == PlayerSlot.Player2)
-            _player2 = player;
-
-        if (_player1 != null && _player2 != null && _phase == MatchPhase.Waiting)
-            BeginMatchCountdown();
     }
 
     private void StartMatch()
