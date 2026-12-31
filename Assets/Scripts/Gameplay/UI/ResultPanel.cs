@@ -14,11 +14,7 @@ public class ResultPanel : MonoBehaviour
 
     private void Awake()
     {
-        btnRestart.onClick.AddListener(() =>
-        {
-            gameObject.SetActive(false);
-            networkRoom.RequestRestart();
-        });
+        btnRestart.onClick.AddListener(networkRoom.RequestRestart);
     }
 
     public void Show(PlayerSlot winner, string score)

@@ -298,7 +298,7 @@ private void SyncMatchState()
         _matchPhase.Value = currentPhase;
         _player1Score.Value = matchController.Player1Score;
         _player2Score.Value = matchController.Player2Score;
-        _remainingSeconds.Value = Mathf.CeilToInt(matchController.CountdownTimer);
+        _remainingSeconds.Value = Mathf.CeilToInt(matchController.DisplaySeconds);
         _winner.Value = matchController.Winner;
         _canMove.Value = matchController.CanPlayersMove;
 

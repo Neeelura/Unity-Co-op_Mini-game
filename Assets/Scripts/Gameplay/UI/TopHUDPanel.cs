@@ -55,7 +55,7 @@ public class TopHUDPanel : MonoBehaviour
 
         txtP1Score.text = "Player1 : " + networkRoom.Player1Score;
         txtP2Score.text = "Player2 : " + networkRoom.Player2Score;
-        txtTimer.text = phase == MatchPhase.SuddenDeath
+        txtTimer.text = phase == MatchPhase.SuddenDeath && networkRoom.CanMove
             ? "Sudden Death!"
             : networkRoom.RemainingSeconds.ToString();
     }

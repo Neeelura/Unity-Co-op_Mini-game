@@ -28,7 +28,7 @@ public class MatchController : MonoBehaviour
     public MatchPhase Phase => _phase;
     public int Player1Score => _player1Score;
     public int Player2Score => _player2Score;
-    public float CountdownTimer => _countdownTimer;
+    public float DisplaySeconds => _resumeCountdownTimer > 0f ? _resumeCountdownTimer : _countdownTimer;
     public PlayerSlot Winner => _winner;
     public bool IsActive =>
         _phase == MatchPhase.Countdown ||
@@ -115,7 +115,11 @@ public class MatchController : MonoBehaviour
             return;
 
         _isPaused = false;
-        _resumeCountdownTimer = StartCountdownSeconds;
+        // 开局期间重连只重置开局倒计时，避免连续等待两次。
+        if (_phase == MatchPhase.Countdown)
+            _countdownTimer = StartCountdownSeconds;
+        else
+            _resumeCountdownTimer = StartCountdownSeconds;
         targetSpawner.ResetSpawner();
     }
 

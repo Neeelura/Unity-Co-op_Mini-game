@@ -100,6 +100,7 @@ private void UpdateRespawn(float deltaTime)
 
         if (_respawnLockTimer <= 0f)
         {
+            _inputReader.ClearInput();
             _isRespawning = false;
             SetRenderersVisible(true);
             PlaceAtRespawnPosition();
@@ -117,6 +118,9 @@ private void UpdateRespawn(float deltaTime)
 
 public void SetMatchMoveEnable(bool canMove)
     {
+        if (_matchCanMove != canMove)
+            _inputReader.ClearInput();
+
         _matchCanMove = canMove;
         _body.simulated = canMove && !_isRespawning;
 
