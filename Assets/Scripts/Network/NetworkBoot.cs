@@ -12,26 +12,22 @@ using UnityEngine;
 /// </summary>
 public class NetworkBoot : MonoBehaviour
 {
-    public NetworkManager networkManager;
-    public UnityTransport transport;
-    public NetworkRoom networkRoom;
+    [SerializeField] private NetworkManager networkManager;
+    [SerializeField] private UnityTransport transport;
+    [SerializeField] private NetworkRoom networkRoom;
 
-    public string ip = "127.0.0.1";
-    public ushort port = 7777;
+    [SerializeField] private string ip = "127.0.0.1";
+    [SerializeField] private ushort port = 7777;
 
     private const float ReconnectTimeoutSeconds = 60f;
     private const float ReconnectIntervalSeconds = 2f;
 
     private const string NetworkDelayArgument = "-networkDelayMs=";
-    private const string LongNetworkDelayArgument = "--network-delay-ms=";
     private const string NetworkJitterArgument = "-networkJitterMs=";
-    private const string LongNetworkJitterArgument = "--network-jitter-ms=";
     private const string NetworkDropRateArgument = "-networkDropRate=";
-    private const string LongNetworkDropRateArgument = "--network-drop-rate=";
 
 #if !UNITY_SERVER
     private const string ClientKeyArgument = "-clientKey=";
-    private const string LongClientKeyArgument = "--client-key=";
     private const int AutomaticClientCount = 2;
 
     private string _reconnectToken;
@@ -57,29 +53,26 @@ public class NetworkBoot : MonoBehaviour
 
     private void ConfigureNetworkSimulator()
     {
-        int delay = GetCommandLineInt(NetworkDelayArgument, LongNetworkDelayArgument, 0, 2000);
-        int jitter = GetCommandLineInt(NetworkJitterArgument, LongNetworkJitterArgument, 0, 1000);
-        int dropRate = GetCommandLineInt(NetworkDropRateArgument, LongNetworkDropRateArgument, 0, 100);
+        int delay = GetCommandLineInt(NetworkDelayArgument, 0, 2000);
+        int jitter = GetCommandLineInt(NetworkJitterArgument, 0, 1000);
+        int dropRate = GetCommandLineInt(NetworkDropRateArgument, 0, 100);
 
         transport.SetDebugSimulatorParameters(delay, jitter, dropRate);
         Debug.Log($"[NetworkBoot] Network simulator: delay={delay} ms, jitter={jitter} ms, drop={dropRate}%.");
     }
 
-    private static int GetCommandLineInt(string argumentName, string longArgumentName, int min, int max)
+    private static int GetCommandLineInt(string argumentName, int min, int max)
     {
-        string value = GetCommandLineValue(argumentName, longArgumentName);
+        string value = GetCommandLineValue(argumentName);
         return int.TryParse(value, out int result) ? Mathf.Clamp(result, min, max) : 0;
     }
 
-    private static string GetCommandLineValue(string argumentName, string longArgumentName)
+    private static string GetCommandLineValue(string argumentName)
     {
         foreach (string argument in Environment.GetCommandLineArgs())
         {
             if (argument.StartsWith(argumentName, StringComparison.OrdinalIgnoreCase))
                 return argument.Substring(argumentName.Length).Trim();
-
-            if (argument.StartsWith(longArgumentName, StringComparison.OrdinalIgnoreCase))
-                return argument.Substring(longArgumentName.Length).Trim();
         }
 
         return string.Empty;
@@ -121,7 +114,7 @@ public class NetworkBoot : MonoBehaviour
             return;
 
         string reason = networkManager.DisconnectReason;
-        if (!string.IsNullOrEmpty(reason) && reason.Contains("Room is full"))
+        if (reason == "Room is full." || reason == "Client identity already in use.")
         {
             StopReconnect();
             networkRoom.ConnectionFailed(reason);
@@ -190,16 +183,11 @@ public class NetworkBoot : MonoBehaviour
 
     private string ResolveReconnectToken()
     {
-        string clientKey = GetCommandLineClientKey();
+        string clientKey = GetCommandLineValue(ClientKeyArgument);
         if (string.IsNullOrEmpty(clientKey))
             clientKey = ClaimAutomaticClientKey();
 
         return $"two-player-capture:{clientKey}";
-    }
-
-    private static string GetCommandLineClientKey()
-    {
-        return GetCommandLineValue(ClientKeyArgument, LongClientKeyArgument);
     }
 
     private string ClaimAutomaticClientKey()
