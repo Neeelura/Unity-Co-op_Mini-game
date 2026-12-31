@@ -1,170 +1,121 @@
-# Two Player Platform Capture
+# Two Player Platform Capture · 双人平台抢点
 
-一个用于展示 Unity 网络开发能力的 2D 双人平台抢点 Demo。
+两名玩家在同一张平台地图上争夺一枚金币。**角色在本地响应输入，抢点由独立服务器裁决。** 这款 Unity 2D 联机 Demo 在一台 Windows 电脑上就能运行一场完整比赛。
 
-项目采用“一个本地无界面 Dedicated Server + 两个客户端”的运行方式，重点展示客户端权威移动、服务器消息中继、远端插值、服务器权威比赛裁决，以及断线重连流程。
+[快速运行](#快速运行) · [网络设计](#网络设计) · [联机验证](#联机验证) · [源码导读](#源码导读)
 
-> 项目状态：核心功能已完成，并通过本地 Dedicated Server + 双客户端人工验收。
+![Player 2 从右侧平台跳到左下角抢到金币，比分变为 0 比 1，新金币出现在木箱上](docs/media/capture.gif)
 
-## 核心玩法
+*双客户端联机实录，画面来自 Player 2。录制时由编辑器模拟移动和跳跃输入，角色碰撞、服务器计分和目标刷新均走游戏原有逻辑。*
 
-- 两名玩家在同一张静态平台地图中移动和跳跃，争夺随机生成的目标点。
-- 每次触碰目标获得 1 分，同一时间只存在一个目标。
-- 单局持续 90 秒，时间结束时分数更高的玩家获胜。
-- 分数相同时进入突然死亡，率先再获得 5 分的玩家获胜。
-- 玩家掉出地图后会回到出生点，锁定并闪烁 3 秒；锁定期间不能移动或抢点。
-- 两名玩家近同时触碰目标时，以服务器收到首个有效捕获报告的顺序决定得分者。
-- 本地演示的传输层断线检测超时为 5 秒。服务器确认比赛中断线后暂停比赛并保留槽位 60 秒。客户端每 2 秒重试，使用原身份恢复比赛，预留超时则判另一方获胜。
+| 比赛进行中 | 同一局的结算画面 |
+| :---: | :---: |
+| [![双人平台与当前目标位置](docs/media/match.png)](docs/media/match.png) | [![Player 2 以 1 分获胜，最终比分 0 比 1](docs/media/result.png)](docs/media/result.png) |
 
-## 网络架构
+## 快速运行
+
+### 使用 Windows 构建
+
+1. 在 [Releases](https://github.com/Neeelura/Unity-Co-op_Mini-game/releases) 下载并完整解压同一版本的客户端和服务器。运行已构建的程序无需安装 Unity。
+2. 确保本机 UDP 端口 `7777` 空闲。先运行 `Server/` 中的程序，再运行 `Client/` 中的程序两次。
+3. 两个窗口分别显示 Player 1 和 Player 2 后，等待 3 秒倒计时。切换到要操作的窗口，按 **A / D** 左右移动，按 **W** 跳跃。
+
+> 客户端和服务器默认通过 `127.0.0.1:7777` 通信。当前源码的运动包格式与 `v1.0` 不兼容，请勿混用两个版本。要复现本文的同步和重连行为，请从同一份源码构建两端。
+
+### 从源码构建
+
+使用 Unity Hub 打开仓库根目录，选择 **Unity 2022.3.62f3 LTS**。安装 Windows 构建支持和 Dedicated Server Build Support，等待依赖导入完成。网络依赖为 Netcode for GameObjects (NGO) `1.12.2` 和 Unity Transport `1.5.0`。
+
+在 Build Settings 中确认 [GameScene](Assets/Scenes/GameScene.unity) 已勾选。分别构建 Windows Dedicated Server 和普通 Windows Player，输出到同一父目录的 `Server/` 与 `Client/`。以下示例假设两端可执行文件均命名为 `Two_Player_Platform_Capture.exe`。
+
+在输出父目录打开 PowerShell，先执行第一行，待服务器启动后执行后两行。
+
+```powershell
+Start-Process .\Server\Two_Player_Platform_Capture.exe -ArgumentList '-batchmode -nographics -logFile server.log'
+Start-Process .\Client\Two_Player_Platform_Capture.exe -ArgumentList '-clientKey=player1'
+Start-Process .\Client\Two_Player_Platform_Capture.exe -ArgumentList '-clientKey=player2'
+```
+
+直接双击客户端会自动分配本机身份 `local1`、`local2`。排查重连时建议显式指定不同的 `clientKey`。Editor Play Mode 也可替代其中一个客户端，仍需先启动服务器。
+
+## 比赛规则
+
+- **抢点** · 同一时间最多有一枚金币。触碰得 1 分，服务器在 0.5 秒后从其他位置随机生成下一枚。
+- **胜负** · 常规赛 90 秒，分数高者获胜。平分进入突然死亡，先在平局基础上再得 5 分者获胜。
+- **重生** · 跌出地图后回到出生点，闪烁并锁定 3 秒。锁定期间不能移动或抢点。
+- **重开** · 两人在线时，结算后任一玩家可点击 Restart。服务器开启新一局后，双方比分清零。
+
+## 网络设计
 
 ```mermaid
 flowchart LR
-    C1[Client 1<br/>Owner 移动与重生] -->|30 Hz 运动状态<br/>捕获报告| S[Dedicated Server<br/>房间与比赛裁决]
-    C2[Client 2<br/>Owner 移动与重生] -->|30 Hz 运动状态<br/>捕获报告| S
-    S -->|远端运动状态<br/>比赛状态与结果| C1
-    S -->|远端运动状态<br/>比赛状态与结果| C2
+    A["客户端 1 · 本地物理"] -->|运动快照 / 抢点报告| S["Dedicated Server<br/>房间、目标、计时与胜负"]
+    B["客户端 2 · 本地物理"] -->|运动快照 / 抢点报告| S
+    S -->|玩家 2 的运动 / 比赛状态| A
+    S -->|玩家 1 的运动 / 比赛状态| B
 ```
 
-移动采用客户端权威方案：
+### 为什么自己操作的角色不等服务器回包？
 
-- Owner 客户端本地运行输入、`Rigidbody2D`、平台碰撞和重生，保证操作即时响应。
-- Owner 以 30 Hz 上报位置、朝向和重生状态。运动包已移除未使用的速度字段，客户端与服务器应使用同一版本构建。
-- 服务器检查发送者、递增序号和有限数值后，将状态转发给另一个客户端。
-- 远端客户端关闭该玩家的物理模拟，并对收到的运动状态进行插值；首次状态、重生和大位移会直接 Snap。
+平台跳跃需要及时响应按键。控制该角色的客户端（Owner）在 `Update` 缓存输入，在 `FixedUpdate` 驱动 `Rigidbody2D`，本地处理碰撞和重生。服务器只向另一名玩家转发运动状态，Owner 不会被延迟到达的旧位置拉回。
 
-比赛结果仍由服务器权威管理：
+| 数据 | 同步方式 | 接收端处理 |
+| --- | --- | --- |
+| 序号、位置、朝向、重生标记 | 30 Hz，不可靠 RPC | 丢弃旧序号，按最新位置插值 |
+| 抢点报告 | 触碰时发送可靠 ServerRpc | 校验归属、比赛、目标和序号，锁定后计分 |
+| 阶段、移动许可、比分、时间、胜者 | 服务器写入 NetworkVariable | 客户端更新控制权限与界面 |
 
-- 目标生成与销毁；
-- 捕获报告的接收顺序和单次结算；
-- 比分、90 秒计时和突然死亡；
-- 比赛阶段、移动许可和最终胜者；
-- 断线暂停、槽位保留和重连恢复。
+运动快照很快就会过期，丢失一帧可以等下一帧。远端关闭该角色的物理模拟，使用两个网络 Tick（约 67 ms）平滑位置变化。首帧、开始重生或位置差达到 2 个世界单位时直接对齐，避免角色从地图底部滑回出生点。
 
-## 技术栈
+### 两人同时碰到金币，为什么只加一次分？
 
-| 技术 | 版本 / 用途 |
+客户端报告 `matchId`、`targetId` 和递增的 `captureSequence`，分别用于识别本局、当前目标和本次请求。
+
+1. [NetworkPlayer](Assets/Scripts/Network/NetworkPlayer.cs) 检查发送者与序号，[NetworkRoom](Assets/Scripts/Network/NetworkRoom.cs) 核对比赛 ID 和移动许可。
+2. [TargetSpawner](Assets/Scripts/Gameplay/Target/TargetSpawner.cs) 接受首个匹配当前目标的有效报告，先清空目标引用，再移除网络对象。后续报告无法再次锁定同一枚金币。
+3. [MatchController](Assets/Scripts/Gameplay/Match/MatchController.cs) 只在锁定成功后加分，判断是否结束比赛。
+
+**方案取舍** · 服务器检查运动包的归属、递增序号和位置数值是否有限，不重算碰撞，也不验证角色是否真的触碰金币。按有效报告抵达顺序裁决简单直观，但网络延迟会影响竞争结果。当前没有延迟补偿或生产级反作弊。
+
+### 重连后如何找回原来的玩家？
+
+连接 ID 可能随重连改变。服务器用稳定的客户端身份查找预留槽位，同一身份不能同时占用两个槽位。
+
+- 本地演示的传输层断线检测超时为 **5 秒**。比赛中确认断线后，服务器暂停计时并保留槽位 **60 秒**。
+- 客户端每 **2 秒**重试。重新启动程序时复用原来的 `clientKey`，恢复原槽位和比分，经过 **3 秒**倒计时再开放移动。
+- 预留超时仍未恢复，服务器判另一方获胜。身份标识只用于本机演示，不提供账号认证。
+
+## 联机验证
+
+以下是本地实跑记录。常规比赛使用独立服务器、一个 Windows 客户端和一个 Editor 客户端。断线与弱网场景使用独立构建。
+
+| 场景 | 观察结果 |
 | --- | --- |
-| Unity | `2022.3.62f3 LTS` |
-| C# | 游戏逻辑与网络逻辑 |
-| Netcode for GameObjects | `1.12.2`，对象生成、RPC 与 NetworkVariable |
-| Unity Transport | `1.5.0`，本地客户端与服务器通信 |
-| Unity Physics 2D | Owner 本地角色运动与平台碰撞 |
-| Unity UI | 连接状态、比分、计时和结算界面 |
-| Unity MCP | 开发期间的场景、Prefab、Console 与编译检查 |
+| 同一目标重复上报两次，另补发旧目标 | 当前目标只加 1 分，旧目标不改变比分 |
+| 玩家跌落 | 锁定时输入和物理模拟关闭，抢点请求被阻止，随后在出生点恢复 |
+| 常规赛结束后重开 | 结算显示双方比分和胜者，下一局比赛 ID 更新，比分归零 |
+| 重复身份连接 | 未占用另一个玩家槽位 |
+| Player 2 强制退出后快速重启 | 服务器和另一客户端均观察到连接 ID 从 6 变为 10，仍对应 Player 2 |
+| 单个客户端配置 100 ms 延迟、20 ms 抖动、5% 丢包 | 成功入房。该项只验证连接，未量化插值平滑度 |
 
-## 运行要求
+强制结束进程时曾出现短暂的 Transport 套接字恢复警告。双端近同时触碰、突然死亡和断线满 60 秒判负仍待专项验证。
 
-- Windows 10/11；
-- Unity Hub；
-- Unity Editor `2022.3.62f3`；
-- 对应版本的 Windows Build Support 和 Dedicated Server Build Support；
-- 本机端口 `7777` 未被其他程序占用。
+### 复现弱网入房
 
-## 下载与运行
-
-游戏固定使用本机地址 `127.0.0.1:7777`。无论采用下面哪种方式，都需要同时运行一个 Dedicated Server 和两个 Client。
-
-### 方法一：下载 Release 构建（推荐）
-
-1. 打开仓库的[Releases](https://github.com/Neeelura/Unity-Co-op_Mini-game/releases)页面，下载最新版本的 Two_Player_Platform_Capture `.7z` 压缩包。
-2. 使用 7-Zip 等工具完整解压压缩包，不要直接在压缩包内运行程序。
-3. 确认解压目录中同时包含 `Server/` 和 `Client/`。
-4. 按下方“启动顺序”依次运行服务器和两个客户端。
-
-### 方法二：通过 Unity Editor 构建
-
-1. 克隆仓库，并使用 Unity Hub 打开包含 `Assets/`、`Packages/` 和 `ProjectSettings/` 的仓库根目录。
-2. 使用 Unity `2022.3.62f3` 打开项目，等待资源导入和脚本编译完成。
-3. 打开 `Assets/Scenes/GameScene.unity`，确认该场景已经加入 Build Settings。
-4. 创建一个空的构建输出目录，例如 `Two_Player_Platform_Capture_Windows/`。
-5. 在 Build Settings 中构建 Windows Dedicated Server，将程序输出到该目录下的 `Server/`。
-6. 切换回普通 Windows Client 构建，将程序输出到同一目录下的 `Client/`。
-7. 按下方“启动顺序”运行构建结果。
-
-Release 解压后或 Editor 构建完成后的目录结构应为：
-
-```text
-Two_Player_Platform_Capture_Windows/
-├─ Client/
-│  └─ Two_Player_Platform_Capture.exe
-└─ Server/
-   └─ Two_Player_Platform_Capture.exe
-```
-
-### 启动顺序
-
-1. 运行 `Server/Two_Player_Platform_Capture.exe`，启动无界面 Dedicated Server。
-2. 运行 `Client/Two_Player_Platform_Capture.exe` 两次，打开两个独立客户端进程。
-3. 两个客户端连接成功后会自动取得 Player 1 和 Player 2 槽位，并进入 3 秒开局倒计时。
-
-直接启动时，两个客户端会自动使用 `local1` 和 `local2` 身份。关闭其中一个客户端并在 60 秒内重新启动后，它会恢复原来的玩家槽位和比赛进度。
-
-需要明确指定客户端身份或查看服务器日志时，可以在解压或构建输出目录中分别打开三个 PowerShell 窗口：
+当前依赖版本的模拟管线仅在 **Unity Editor 或 Development Build** 中启用。构建时勾选 Development Build，在前面的启动步骤中用以下命令替换第二个客户端的启动命令。
 
 ```powershell
-# Dedicated Server
-.\Server\Two_Player_Platform_Capture.exe -batchmode -nographics
-
-# Player 1 Client
-.\Client\Two_Player_Platform_Capture.exe -clientKey=player1
-
-# Player 2 Client
-.\Client\Two_Player_Platform_Capture.exe -clientKey=player2
+Start-Process .\Client\Two_Player_Platform_Capture.exe -ArgumentList '-clientKey=player2 -networkDelayMs=100 -networkJitterMs=20 -networkDropRate=5'
 ```
 
-两个客户端应使用不同且稳定的 `clientKey`。Unity Editor 的 Play Mode 默认作为客户端启动，因此在 Editor 中联机调试时也需要先运行 Dedicated Server。
+延迟范围为 0–2000 ms，抖动为 0–1000 ms，丢包率为 0–100%。服务器也接受相同参数。仅设置抖动不会启用模拟管线。
 
-## 操作方式
+## 源码导读
 
-| 操作 | 按键 |
+| 想了解的问题 | 建议阅读顺序 |
 | --- | --- |
-| 向左移动 | `A` |
-| 向右移动 | `D` |
-| 跳跃 | `W` |
-
-每个客户端只接收其自身窗口中的键盘输入。
-
-## 网络环境模拟
-
-Server 和 Client 均支持通过命令行参数模拟延迟、抖动和丢包：
-
-| 参数 | 范围 | 说明 |
-| --- | ---: | --- |
-| `-networkDelayMs=<value>` | `0-2000` | 延迟，单位为毫秒 |
-| `-networkJitterMs=<value>` | `0-1000` | 抖动，单位为毫秒 |
-| `-networkDropRate=<value>` | `0-100` | 丢包率百分比 |
-
-示例：
-
-```powershell
-..\Client\Two_Player_Platform_Capture.exe `
-  -clientKey=player1 `
-  -networkDelayMs=100 `
-  -networkJitterMs=20 `
-  -networkDropRate=5
-```
-
-## 主要代码目录
-
-```text
-Assets/Scripts/
-├─ Network/              连接启动、房间状态、玩家槽位与网络消息
-├─ UI/                   房间状态、HUD 和结算界面
-└─ Gameplay/
-   ├─ Match/             比赛阶段、计时、计分和胜负
-   ├─ Player/            输入、运动、重生与远端表现
-   └─ Target/            目标生成、捕获和网络生命周期
-```
-
-主要入口：
-
-- `NetworkBoot`：配置 `127.0.0.1:7777`，根据构建类型启动 Server 或 Client，并处理客户端重连。
-- `NetworkRoom`：服务器连接审批、Player 1/Player 2 槽位、比赛状态复制与重连预留。
-- `NetworkPlayer`：Owner 运动状态上报、服务器转发、远端插值和捕获报告。
-- `MatchController`：服务器权威比赛阶段、计时、比分、突然死亡和胜负。
-- `TargetSpawner`：服务器权威目标生成、锁定、结算和重新生成。
-
-## 项目范围
-
-这是一个聚焦网络开发能力的小型 Demo，当前不包含账号、在线匹配、排行榜、多房间、战斗、移动平台、热更新或生产级反作弊系统。项目刻意保持较小规模，使客户端与服务器的职责边界、同步策略和异常流程更容易阅读与演示。
+| 按下跳跃键后，角色怎样起跳？ | [PlayerInputReader](Assets/Scripts/Gameplay/Player/PlayerInputReader.cs) → [PlayerController](Assets/Scripts/Gameplay/Player/PlayerController.cs) → [PlayerMovement](Assets/Scripts/Gameplay/Player/PlayerMovement.cs) |
+| 另一名玩家怎样看到这次跳跃？ | [PlayerMotionState](Assets/Scripts/Network/PlayerMotionState.cs) → [NetworkPlayer](Assets/Scripts/Network/NetworkPlayer.cs) |
+| 从触碰到加分，谁做最终决定？ | [Target](Assets/Scripts/Gameplay/Target/Target.cs) → [NetworkPlayer](Assets/Scripts/Network/NetworkPlayer.cs) → [NetworkRoom](Assets/Scripts/Network/NetworkRoom.cs) → [MatchController](Assets/Scripts/Gameplay/Match/MatchController.cs) → [TargetSpawner](Assets/Scripts/Gameplay/Target/TargetSpawner.cs) |
+| 断线后谁负责重试和恢复？ | [NetworkBoot](Assets/Scripts/Network/NetworkBoot.cs) → [NetworkRoom](Assets/Scripts/Network/NetworkRoom.cs) → [RoomStatusPanel](Assets/Scripts/UI/RoomStatusPanel.cs) |
+| 客户端如何显示比赛结果？ | [TopHUDPanel](Assets/Scripts/UI/TopHUDPanel.cs) → [ResultPanel](Assets/Scripts/UI/ResultPanel.cs) |
