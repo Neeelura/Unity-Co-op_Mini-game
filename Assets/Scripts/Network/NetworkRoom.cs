@@ -271,7 +271,7 @@ private void HandleDisconnected(ulong clientId)
     private void RequestRestartServerRpc()
     {
         if (_slots.Count == 2 && matchController.Phase == MatchPhase.Finished)
-            matchController.EnterMatch();
+            matchController.BeginMatchCountdown();
     }
 
 
@@ -352,7 +352,7 @@ private void SyncMatchState()
 
         if (matchController.IsActive)
         {
-            matchController.EndConnectionFailure(expiredSlot);
+            matchController.EndMatchByDisconnect(expiredSlot);
             _serverState.Value = NetworkRoomState.ConnectionFailed;
         }
         else

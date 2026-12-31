@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -20,8 +19,6 @@ public class TargetSpawner : MonoBehaviour
     private Coroutine _spawnCoroutine;
     private bool _isSpawning;
 
-    public event Action<PlayerSlot, int> OnCaptured;
-
     public void StartSpawning()
     {
         if (!IsServerActive())
@@ -32,12 +29,12 @@ public class TargetSpawner : MonoBehaviour
         SpawnTarget();
     }
 
-    public bool TryCapture(PlayerSlot playerSlot, int targetId)
+    public bool TryCapture(int targetId)
     {
-        if (!_isSpawning || playerSlot == PlayerSlot.None ||
-            _currentTarget == null || targetId != _currentTargetId)
+        if (!_isSpawning || _currentTarget == null || targetId != _currentTargetId)
             return false;
 
+        // 先清空当前目标，同一目标的后续报告就无法重复得分。
         Target capturedTarget = _currentTarget;
         _currentTarget = null;
         _currentTargetId = -1;
@@ -45,7 +42,6 @@ public class TargetSpawner : MonoBehaviour
         if (capturedTarget.NetworkObject.IsSpawned)
             capturedTarget.NetworkObject.Despawn();
 
-        OnCaptured?.Invoke(playerSlot, targetId);
         _spawnCoroutine = StartCoroutine(SpawnAfterDelay());
         return true;
     }

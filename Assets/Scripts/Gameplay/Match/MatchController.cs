@@ -19,7 +19,6 @@ public class MatchController : MonoBehaviour
     private int _player1Score;
     private int _player2Score;
     private int _preSuddenDeathScore;
-    private int _lastCapturedTargetId = -1;
     private PlayerSlot _winner;
     private float _countdownTimer;
     private float _resumeCountdownTimer;
@@ -40,15 +39,8 @@ public class MatchController : MonoBehaviour
         _resumeCountdownTimer <= 0f &&
         (_phase == MatchPhase.Playing || _phase == MatchPhase.SuddenDeath);
 
-    private void OnEnable()
-    {
-        targetSpawner.OnCaptured += HandleTargetCaptured;
-    }
-
     private void OnDisable()
     {
-        targetSpawner.OnCaptured -= HandleTargetCaptured;
-
         if (IsServerActive())
             targetSpawner.StopSpawning();
     }
@@ -79,10 +71,10 @@ public class MatchController : MonoBehaviour
         if (_phase == MatchPhase.Countdown)
             StartMatch();
         else
-            SettleResults();
+            ResolveMatchResult();
     }
 
-    public void EnterMatch()
+    public void BeginMatchCountdown()
     {
         if (!IsServerActive() || _player1 == null || _player2 == null)
             return;
@@ -93,7 +85,6 @@ public class MatchController : MonoBehaviour
         _player1Score = 0;
         _player2Score = 0;
         _preSuddenDeathScore = 0;
-        _lastCapturedTargetId = -1;
         _winner = PlayerSlot.None;
         _countdownTimer = StartCountdownSeconds;
         targetSpawner.ResetSpawner();
@@ -123,19 +114,12 @@ public class MatchController : MonoBehaviour
         targetSpawner.ResetSpawner();
     }
 
-    public void EndConnectionFailure(PlayerSlot disconnectedSlot)
+    public void EndMatchByDisconnect(PlayerSlot disconnectedSlot)
     {
         if (!IsServerActive())
             return;
 
-        _isPaused = false;
-        _resumeCountdownTimer = 0f;
-        _phase = MatchPhase.Finished;
-        _countdownTimer = 0f;
-        _winner = disconnectedSlot == PlayerSlot.Player1
-            ? PlayerSlot.Player2
-            : PlayerSlot.Player1;
-        targetSpawner.StopSpawning();
+        EndMatch(disconnectedSlot == PlayerSlot.Player1 ? PlayerSlot.Player2 : PlayerSlot.Player1);
     }
 
     public bool TryCaptureTarget(PlayerSlot playerSlot, int targetId)
@@ -143,7 +127,11 @@ public class MatchController : MonoBehaviour
         if (!IsServerActive() || !CanPlayersMove || playerSlot == PlayerSlot.None)
             return false;
 
-        return targetSpawner.TryCapture(playerSlot, targetId);
+        if (!targetSpawner.TryCapture(targetId))
+            return false;
+
+        AddScore(playerSlot);
+        return true;
     }
 
     public void RegisterPlayer(PlayerController player)
@@ -157,20 +145,7 @@ public class MatchController : MonoBehaviour
             _player2 = player;
 
         if (_player1 != null && _player2 != null && _phase == MatchPhase.Waiting)
-            EnterMatch();
-    }
-
-    public void UnregisterPlayer(PlayerSlot slot)
-    {
-        if (!IsServerActive())
-            return;
-
-        if (slot == PlayerSlot.Player1)
-            _player1 = null;
-        else if (slot == PlayerSlot.Player2)
-            _player2 = null;
-
-        EnterWaiting();
+            BeginMatchCountdown();
     }
 
     private void StartMatch()
@@ -180,11 +155,8 @@ public class MatchController : MonoBehaviour
         targetSpawner.StartSpawning();
     }
 
-    private void HandleTargetCaptured(PlayerSlot playerSlot, int targetId)
+    private void AddScore(PlayerSlot playerSlot)
     {
-        if (!CanPlayersMove || targetId <= _lastCapturedTargetId)
-            return;
-
         if (playerSlot == PlayerSlot.Player1)
             _player1Score++;
         else if (playerSlot == PlayerSlot.Player2)
@@ -192,15 +164,13 @@ public class MatchController : MonoBehaviour
         else
             return;
 
-        _lastCapturedTargetId = targetId;
-
         if (_phase == MatchPhase.SuddenDeath &&
             (_player1Score - _preSuddenDeathScore >= SuddenDeathScoreToWin ||
              _player2Score - _preSuddenDeathScore >= SuddenDeathScoreToWin))
-            SettleResults();
+            ResolveMatchResult();
     }
 
-    private void SettleResults()
+    private void ResolveMatchResult()
     {
         if (_player1Score > _player2Score)
             EndMatch(PlayerSlot.Player1);
@@ -221,19 +191,6 @@ public class MatchController : MonoBehaviour
         _phase = MatchPhase.Finished;
         _countdownTimer = 0f;
         _winner = winner;
-        targetSpawner.StopSpawning();
-    }
-
-    private void EnterWaiting()
-    {
-        if (!IsServerActive())
-            return;
-
-        _isPaused = false;
-        _resumeCountdownTimer = 0f;
-        _phase = MatchPhase.Waiting;
-        _countdownTimer = 0f;
-        _winner = PlayerSlot.None;
         targetSpawner.StopSpawning();
     }
 
