@@ -6,9 +6,9 @@ using UnityEngine;
 public class PlayerInputReader : MonoBehaviour
 {
     [Header("Input Settings")]
-    public KeyCode leftKey = KeyCode.A;
-    public KeyCode rightKey = KeyCode.D;
-    public KeyCode jumpKey = KeyCode.W;
+    [SerializeField] private KeyCode leftKey = KeyCode.A;
+    [SerializeField] private KeyCode rightKey = KeyCode.D;
+    [SerializeField] private KeyCode jumpKey = KeyCode.W;
 
     private PlayerInputState _input;
 

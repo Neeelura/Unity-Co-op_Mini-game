@@ -6,16 +6,16 @@ using UnityEngine;
 public class PlayerController : MonoBehaviour
 {
     [Header("Movement Settings")]
-    public float moveSpeed = 5f;
-    public float jumpSpeed = 8f;
+    [SerializeField] private float moveSpeed = 5f;
+    [SerializeField] private float jumpSpeed = 8f;
 
     [Header("Ground Check Settings")]
-    public Transform groundCheck;
-    public Vector2 groundCheckSize = new(0.5f, 0.1f);
-    public LayerMask groundMask;
+    [SerializeField] private Transform groundCheck;
+    [SerializeField] private Vector2 groundCheckSize = new(0.5f, 0.1f);
+    [SerializeField] private LayerMask groundMask;
 
     [Header("Respawn Settings")]
-    public float deadY = -6.5f;
+    [SerializeField] private float deadY = -6.5f;
 
     private const float JumpReleaseMultiplier = 0.4f;
     private const float RespawnLockTime = 3f;
@@ -45,7 +45,7 @@ public class PlayerController : MonoBehaviour
         _spriteRenderers = GetComponentsInChildren<SpriteRenderer>();
     }
 
-private void FixedUpdate()
+    private void FixedUpdate()
     {
         if (!_isConfigured || !_matchCanMove || _isRespawning)
             return;
@@ -139,7 +139,7 @@ private void FixedUpdate()
         ResetToSpawn();
     }
 
-public void ResetToSpawn()
+    public void ResetToSpawn()
     {
         if (!_isConfigured)
             return;

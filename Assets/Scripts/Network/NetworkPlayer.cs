@@ -30,7 +30,6 @@ public class NetworkPlayer : NetworkBehaviour
     private bool _remoteWasRespawning;
     private readonly ulong[] _remoteClientIds = new ulong[1];
 
-
     public PlayerSlot Slot => _slot.Value;
     public PlayerController Player => _player;
 
@@ -233,11 +232,10 @@ public class NetworkPlayer : NetworkBehaviour
             _player.Configure(current);
     }
 
-private void SetLocalAuthority(bool hasAuthority)
+    private void SetLocalAuthority(bool hasAuthority)
     {
         if (_inputReader == null || _player == null || _body == null)
             return;
-
 
         _player.enabled = hasAuthority;
 
@@ -260,8 +258,7 @@ private void SetLocalAuthority(bool hasAuthority)
                !float.IsNaN(value.y) && !float.IsInfinity(value.y);
     }
 
-
-private bool TryGetRemoteClientRpcParams(out ClientRpcParams clientRpcParams)
+    private bool TryGetRemoteClientRpcParams(out ClientRpcParams clientRpcParams)
     {
         foreach (ulong clientId in NetworkManager.ConnectedClientsIds)
         {

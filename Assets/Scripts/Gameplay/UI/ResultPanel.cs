@@ -6,11 +6,11 @@ using UnityEngine.UI;
 /// </summary>
 public class ResultPanel : MonoBehaviour
 {
-    public Text txtWinner;
-    public Text txtScore;
-    public Button btnRestart;
+    [SerializeField] private Text txtWinner;
+    [SerializeField] private Text txtScore;
+    [SerializeField] private Button btnRestart;
 
-    public NetworkRoom networkRoom;
+    [SerializeField] private NetworkRoom networkRoom;
 
     private void Awake()
     {

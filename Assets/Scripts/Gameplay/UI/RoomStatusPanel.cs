@@ -7,11 +7,11 @@ using UnityEngine.UI;
 /// </summary>
 public class RoomStatusPanel : MonoBehaviour
 {
-    public NetworkManager networkManager;
-    public NetworkRoom networkRoom;
+    [SerializeField] private NetworkManager networkManager;
+    [SerializeField] private NetworkRoom networkRoom;
 
-    public Text txtStatus;
-    public Text txtPlayerSlot;
+    [SerializeField] private Text txtStatus;
+    [SerializeField] private Text txtPlayerSlot;
 
     private NetworkRoomState _lastState;
     private PlayerSlot _lastSlot;
@@ -49,7 +49,7 @@ public class RoomStatusPanel : MonoBehaviour
         return networkPlayer == null ? PlayerSlot.None : networkPlayer.Slot;
     }
 
-private void Refresh(NetworkRoomState state, PlayerSlot slot, string error)
+    private void Refresh(NetworkRoomState state, PlayerSlot slot, string error)
     {
         txtStatus.text = state switch
         {

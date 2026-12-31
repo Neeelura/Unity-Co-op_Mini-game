@@ -7,8 +7,8 @@ using UnityEngine;
 /// </summary>
 public class TargetSpawner : MonoBehaviour
 {
-    public Target targetPrefab;
-    public Transform[] spawnPoints;
+    [SerializeField] private Target targetPrefab;
+    [SerializeField] private Transform[] spawnPoints;
 
     private const float SpawnDelay = 0.5f;
 

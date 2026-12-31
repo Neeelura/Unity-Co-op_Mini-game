@@ -1,5 +1,4 @@
 using System.Text;
-
 using Unity.Netcode;
 using UnityEngine;
 
@@ -8,18 +7,18 @@ using UnityEngine;
 /// </summary>
 public class NetworkRoom : NetworkBehaviour
 {
-    public NetworkManager networkManager;
-    public MatchController matchController;
+    [SerializeField] private NetworkManager networkManager;
+    [SerializeField] private MatchController matchController;
 
     [Header("Player Prefabs")]
-    public NetworkObject player1Prefab;
-    public NetworkObject player2Prefab;
+    [SerializeField] private NetworkObject player1Prefab;
+    [SerializeField] private NetworkObject player2Prefab;
 
     [Header("Spawn Points")]
-    public Transform player1SpawnPoint;
-    public Transform player2SpawnPoint;
+    [SerializeField] private Transform player1SpawnPoint;
+    [SerializeField] private Transform player2SpawnPoint;
 
-    private readonly NetworkVariable<NetworkRoomState> _serverState = 
+    private readonly NetworkVariable<NetworkRoomState> _serverState =
         new(NetworkRoomState.WaitingPlayers,
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
@@ -31,8 +30,6 @@ public class NetworkRoom : NetworkBehaviour
     private readonly NetworkVariable<int> _remainingSeconds = new();
     private readonly NetworkVariable<PlayerSlot> _winner = new(PlayerSlot.None);
     private readonly NetworkVariable<bool> _canMove = new();
-
-
 
     // ClientId 在每次连接时重新分配，Token 在断线预留期间保持不变。
     private sealed class RoomSlot
@@ -64,8 +61,6 @@ public class NetworkRoom : NetworkBehaviour
     public int RemainingSeconds => _remainingSeconds.Value;
     public PlayerSlot Winner => _winner.Value;
     public bool CanMove => _canMove.Value;
-
-
 
     private void Awake()
     {
@@ -111,7 +106,7 @@ public class NetworkRoom : NetworkBehaviour
         networkManager.OnClientDisconnectCallback -= HandleDisconnected;
     }
 
-private void Update()
+    private void Update()
     {
         if (!IsServer || !IsSpawned)
             return;
@@ -120,8 +115,7 @@ private void Update()
         SyncMatchState();
     }
 
-
-private void ApproveConnection(
+    private void ApproveConnection(
         NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
     {
         // Dedicated Server 也会经过连接审批，但它不占用玩家槽位或创建 PlayerObject。
@@ -247,7 +241,6 @@ private void ApproveConnection(
         SetClientState(NetworkRoomState.Connecting);
     }
 
-
     public void ConnectionSucceeded()
     {
         LastConnectionError = string.Empty;
@@ -272,7 +265,6 @@ private void ApproveConnection(
         SetClientState(NetworkRoomState.ConnectionFailed);
     }
 
-
     public void RequestRestart()
     {
         if (IsClient && IsSpawned)
@@ -286,8 +278,6 @@ private void ApproveConnection(
             matchController.BeginMatchCountdown();
     }
 
-
-
     private void HandleServerStateChanged(NetworkRoomState previous, NetworkRoomState current)
     {
         if (IsClient)
@@ -299,7 +289,7 @@ private void ApproveConnection(
         ClientState = state;
     }
 
-private void SyncMatchState()
+    private void SyncMatchState()
     {
         MatchPhase currentPhase = matchController.Phase;
         if (currentPhase == MatchPhase.Countdown &&
@@ -322,6 +312,7 @@ private void SyncMatchState()
         if (!connectionFailureResult && _serverState.Value != roomState)
             _serverState.Value = roomState;
     }
+
     private string ReadReconnectToken(byte[] payload)
     {
         return payload == null || payload.Length == 0
@@ -351,7 +342,7 @@ private void SyncMatchState()
         }
     }
 
-private NetworkRoomState GetRoomState()
+    private NetworkRoomState GetRoomState()
     {
         if (matchController.IsPaused)
             return NetworkRoomState.MatchPaused;
@@ -373,8 +364,6 @@ private NetworkRoomState GetRoomState()
         };
     }
 
-
-
     private NetworkObject GetPlayerPrefab(PlayerSlot slot)
     {
         return slot == PlayerSlot.Player1 ? player1Prefab : player2Prefab;
@@ -385,8 +374,7 @@ private NetworkRoomState GetRoomState()
         return slot == PlayerSlot.Player1 ? player1SpawnPoint : player2SpawnPoint;
     }
 
-
-public bool TryCaptureTarget(PlayerSlot playerSlot, uint matchId, int targetId)
+    public bool TryCaptureTarget(PlayerSlot playerSlot, uint matchId, int targetId)
     {
         if (!IsServer || !IsSpawned || matchId != _matchId.Value ||
             !_canMove.Value || playerSlot == PlayerSlot.None)

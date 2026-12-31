@@ -6,12 +6,12 @@ using UnityEngine.UI;
 /// </summary>
 public class TopHUDPanel : MonoBehaviour
 {
-    public Text txtP1Score;
-    public Text txtP2Score;
-    public Text txtTimer;
+    [SerializeField] private Text txtP1Score;
+    [SerializeField] private Text txtP2Score;
+    [SerializeField] private Text txtTimer;
 
-    public ResultPanel resultPanel;
-    public NetworkRoom networkRoom;
+    [SerializeField] private ResultPanel resultPanel;
+    [SerializeField] private NetworkRoom networkRoom;
 
     private bool? _finished;
     private int _lastP1 = -1;

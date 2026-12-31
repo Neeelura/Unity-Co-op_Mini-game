@@ -7,7 +7,7 @@ using UnityEngine;
 public class MatchController : MonoBehaviour
 {
     [Header("Match Settings")]
-    public TargetSpawner targetSpawner;
+    [SerializeField] private TargetSpawner targetSpawner;
 
     private const float StartCountdownSeconds = 3f;
     private const float MatchDurationSeconds = 90f;
