@@ -114,7 +114,8 @@ public class NetworkBoot : MonoBehaviour
             return;
 
         string reason = networkManager.DisconnectReason;
-        if (reason == "Room is full." || reason == "Client identity already in use.")
+        // 进程异常退出后，服务器可能尚未检测到旧连接断开。同一身份应继续重试。
+        if (reason == "Room is full.")
         {
             StopReconnect();
             networkRoom.ConnectionFailed(reason);
